@@ -1,0 +1,5 @@
+StrollPatrol.xcodeproj/
+build/
+Playground/Info.plist
+MessagesExtension/Info.plist
+MessagesExtension/MessagesExtension.entitlements

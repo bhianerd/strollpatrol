@@ -1,0 +1,115 @@
+# The real Stroll Patrol is an iMessage-only app: a Messages extension inside a stub containing app that has
+# no code and no home screen icon (target StrollPatrol, the one TestFlight and the App Store get).
+# Trail Playground (target TrailPlayground, its own scheme) is a separate test app with pretend friends for the
+# simulator scripts in scripts/sim/. It's never archived, so friends never see it.
+# Both show the game page from web/, copied into the bundle at build time (see Copy game page).
+# Generate the Xcode project with: xcodegen generate (in native/). scripts/check.sh and scripts/archive.sh do it for you.
+name: StrollPatrol
+options:
+  bundleIdPrefix: com.abhikamboji
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "0.8.4"
+    CURRENT_PROJECT_VERSION: "9"
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: KDH8H294B2
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  StrollPatrol:
+    type: application.messages
+    platform: iOS
+    # App Store Connect refuses the stub without its own app icon (CFBundleIconName), even though it never shows
+    # on the home screen.
+    sources:
+      - path: MessagesApp
+        excludes: [Info.plist]
+    settings:
+      base:
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        PRODUCT_BUNDLE_IDENTIFIER: com.abhikamboji.strollpatrol
+        INFOPLIST_FILE: MessagesApp/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - target: StrollPatrolMessages
+        embed: true
+  TrailPlayground:
+    type: application
+    platform: iOS
+    sources:
+      - path: Playground
+      - path: Shared
+    info:
+      path: Playground/Info.plist
+      properties:
+        CFBundleDisplayName: Trail Playground
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen:
+          UIColorName: LaunchCream
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        LSRequiresIPhoneOS: true
+        NSMicrophoneUsageDescription: Trail Playground records voice stamps that stay on this phone.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.abhikamboji.strollpatrol.playground
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+    postCompileScripts:
+      - name: Copy game page
+        script: '"$SRCROOT/scripts/copy-web.sh"'
+        inputFiles: [$(SRCROOT)/../web/index.html]
+        outputFiles: [$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Web/index.html]
+        basedOnDependencyAnalysis: false
+  StrollPatrolMessages:
+    type: app-extension.messages
+    platform: iOS
+    sources:
+      - path: MessagesExtension
+      - path: Shared
+    info:
+      path: MessagesExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Stroll Patrol
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSMicrophoneUsageDescription: Stroll Patrol records short voice stamps that your crew hears on Sunday's postcard.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.message-payload-provider
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).MessagesViewController
+    # Voice stamps are kept in the app's public CloudKit database (see Shared/VoiceStamps.swift).
+    entitlements:
+      path: MessagesExtension/MessagesExtension.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers: [iCloud.com.abhikamboji.strollpatrol]
+        com.apple.developer.icloud-services: [CloudKit]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.abhikamboji.strollpatrol.messages
+        ASSETCATALOG_COMPILER_APPICON_NAME: "iMessage App Icon"
+        TARGETED_DEVICE_FAMILY: "1"
+    postCompileScripts:
+      - name: Copy game page
+        script: '"$SRCROOT/scripts/copy-web.sh"'
+        inputFiles: [$(SRCROOT)/../web/index.html]
+        outputFiles: [$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Web/index.html]
+        basedOnDependencyAnalysis: false
+    dependencies:
+      - sdk: Messages.framework
+      - sdk: CloudKit.framework
+schemes:
+  # The app that ships. archive.sh archives this scheme only.
+  StrollPatrol:
+    build:
+      targets:
+        StrollPatrol: all
+        StrollPatrolMessages: all
+  # Test app for the simulator scripts. Never archived or uploaded.
+  TrailPlayground:
+    build:
+      targets:
+        TrailPlayground: all

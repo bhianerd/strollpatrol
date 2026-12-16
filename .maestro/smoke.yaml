@@ -1,0 +1,41 @@
+# Simulator smoke test: launches the real app, plays kickoff, jumps to week 4 and checks the call card.
+# Run with `npm run test:sim` on the Mac (scripts/sim-smoke.sh). Checks are in code; screenshots are only checkpoints.
+appId: com.abhikamboji.strollpatrol
+name: Stroll Patrol smoke test
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Start a Stroll Patrol crew"
+    timeout: 30000
+- takeScreenshot: 01-kickoff
+
+# Kickoff: pick a cat, send the invite, friends join, seal a prediction.
+- tapOn: "Start a Stroll Patrol crew"
+- assertVisible: "Pick your trail cat"
+- tapOn: "Send invite"
+- extendedWaitUntil:
+    visible: "Trailhead prediction"
+    timeout: 20000
+- tapOn: "Trailhead prediction"
+- tapOn: "Seal it"
+- extendedWaitUntil:
+    visible: ".*sealed · opens week 4.*"
+    timeout: 20000
+- takeScreenshot: 02-crew-joined
+
+# Jump to week 4 and answer the call nudge.
+- tapOn: "Week 4"
+- extendedWaitUntil:
+    visible: "Campfire call this month\\?"
+    timeout: 30000
+- tapOn: "Campfire call this month\\?"
+- tapOn:
+    text: "I'm in"
+    index: 1 # 0 is the chip on the card behind the sheet, 1 is the sheet's button
+- tapOn: "Sat evening"
+- tapOn: "Send my times"
+- extendedWaitUntil:
+    visible: ".*Sat evening works for all three of you\\..*"
+    timeout: 30000
+- takeScreenshot: 03-call-time

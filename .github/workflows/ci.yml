@@ -1,0 +1,42 @@
+# Runs on every pull request and on main. No secrets, no builds, no simulators: just fast checks.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Game tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Unit tests and full-week playthroughs
+        run: npm test
+      - name: App bundle matches prototype/ (run `npm run bundle` if this fails)
+        run: npm run test:bundle
+
+  app-js:
+    name: App JS bundles
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Metro bundles the iOS app's JavaScript
+        run: npx expo export --platform ios --output-dir /tmp/expo-export

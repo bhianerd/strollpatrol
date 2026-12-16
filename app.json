@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "Stroll Patrol",
+    "slug": "stroll-patrol",
+    "owner": "abhikamboji",
+    "version": "0.7.2",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#fbf3e2"
+    },
+    "ios": {
+      "bundleIdentifier": "com.abhikamboji.strollpatrol",
+      "buildNumber": "4",
+      "supportsTablet": false,
+      "config": {
+        "usesNonExemptEncryption": false
+      }
+    },
+    "plugins": [],
+    "extra": {
+      "eas": {
+        "projectId": "56b96be1-1ec4-40d7-bffe-d658203a5eec"
+      }
+    }
+  }
+}

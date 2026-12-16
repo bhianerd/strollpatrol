@@ -1,0 +1,91 @@
+# Changelog
+
+## 0.8.4 (build 9)
+
+What to Test:
+
+- The first time you open Stroll Patrol in this build, the park ranger asks for your first name ("Ranger sign-in"). Type it and tap "Sign the trail log", or tap Skip. It asks only once.
+- After that, each time you open Stroll Patrol this test build notes your first name, the build, your phone model and iOS version, so the person running the test can see who's on which build. Nothing from your chats or answers is sent.
+- If you start or join a trail right after signing in, your trail name starts as the name you gave the ranger. You can still change it.
+- Everything else plays as in build 8.
+
+## 0.8.3 (build 8)
+
+What to Test:
+
+- Stroll Patrol now lives only in Messages. There's no app on your home screen anymore (Trail Playground is gone). To play, open a group chat, tap the apps button (+), and pick Stroll Patrol. If you had build 7, the old home screen icon goes away when this build installs.
+- Missed a day? Under today's card, "Missed a day this week?" lists any step from earlier this week you haven't done (check-in, Thursday photo, Friday vote, Saturday campfire). Tap one to do it, then "← Back to today". It stays open until Sunday's postcard.
+
+## 0.8.2 (build 7)
+
+What to Test:
+
+- Voice stamps: under each day's card there's a Trail mic. Record up to 15 seconds, hear it back, and save it for Sunday. One a day, and recording again that day replaces it.
+- Friends see your face on the mic card, but nobody hears a stamp until Sunday. The postcard lists the week's stamps with who and which day. Tap one, or Play all.
+- The first time, the phone asks to use the microphone. If you say no, the card explains how to turn it on in Settings.
+- Stamps are kept in iCloud, so saving one needs an iCloud sign-in on that phone. Listening doesn't.
+- In Trail Playground, stamps stay on your phone, so you can try a whole week alone: record as You on Tuesday, as Friend 2 on Thursday, and play both on Sunday.
+- Sunday's "Send the postcard to the chat" button now stays at the bottom of the screen while you read the postcard, so you don't have to scroll to find it. Check it on the long week 4 postcard too.
+
+## 0.8.1 (build 6)
+
+What to Test:
+
+- A trail started on a Thursday, Friday or Saturday now has a full first week. The first postcard comes the Sunday after next, so it has a whole week on its back instead of one or two days.
+- The days between a late start and the first Monday are quiet check-in days. Friday's vote and Saturday's campfire happen once, in the full week.
+- Trails started Sunday to Wednesday play exactly as in 0.8.0.
+- Trail Playground starts on today's date, so on a weekday from Sunday to Wednesday it plays the usual week.
+
+## 0.8.0 (build 5)
+
+What to Test:
+
+- This is the real Stroll Patrol, inside Messages. Open a group chat (or a chat with one friend), tap the apps button, and pick Stroll Patrol.
+- Start a trail: pick a cat, a name, and seal a guess about the next 4 weeks (or skip it). Friends join by tapping the bubble.
+- Each day has one small thing: Monday to Wednesday a light question, Thursday a photo and one word, Friday pick where we go, Saturday the campfire, Sunday the postcard.
+- Sunday postcards come from 12 places, and your crew's own cats stand in every one.
+- Bubbles show who joined in, never who didn't. Campfire answers only go on the postcard if you tick the box.
+- The Stroll Patrol app on your home screen is now Trail Playground: try a whole week with pretend friends and a Next day button.
+- Friends need this build to play. Real messages are sent in the chat you play in.
+
+## 0.7.2 (build 4)
+
+What to Test:
+
+- The cats now show when you pick your character. In 0.7.1 the picker's eight cats were blank.
+- After you pick, your cat shows as your picture in the chat and on the group's header.
+- Everything else plays the same as 0.7.1.
+
+Nothing in this build sends a real message. Juniper and Rowan are scripted.
+
+## 0.7.1 (build 3)
+
+What to Test:
+
+- The friends in the sample week are now placeholders, Juniper and Rowan, in a group chat called Trail Crew, so the game fits any friend group.
+- You play as "You", the orange cat with the bandana.
+- Everything else plays the same as 0.7.0: the install step for a friend without the app, picking cats, voice stamps, Campfire and call times.
+
+Nothing in this build sends a real message. Juniper and Rowan are scripted.
+
+## 0.7.0 (build 2)
+
+What to Test:
+
+- One friend doesn't have the app at the start: one tap on the invite installs it and they land back on the same card.
+- Each friend picks their own cat. You're the orange cat with the bandana; your two friends are tagged on theirs.
+- Everything from 0.6.0: the full week, voice stamps any day, questions that get deeper up to Saturday's Campfire, and call times.
+
+Nothing in this build sends a real message. Your two friends are scripted.
+
+## 0.6.0 (build 1)
+
+First iPhone build of the Stroll Patrol prototype. What to Test:
+
+- Play one week of the group chat on your phone. Tap a card when it glows orange; Next moves the week on.
+- Leave a voice stamp on the trail card any day; they all play on Sunday's postcard.
+- Questions get a little deeper each day, up to Saturday's Campfire, where you pick how deep to go.
+- Skip Sunday's Trailhead, then seal a prediction later from the trail card.
+- Say you're in for the call and pick times; the card shows the time that works for most.
+
+Nothing in this build sends a real message. Your two friends are scripted.

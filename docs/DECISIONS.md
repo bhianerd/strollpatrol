@@ -1,0 +1,179 @@
+# Decisions
+
+## 2026-12-12 · First TestFlight build (0.6.0, build 1)
+
+- **Wrap the clickable prototype in a WebView, not a native rewrite.** Abs asked for a buildable prototype on TestFlight by morning. The web prototype is already tested (jsdom playthroughs of every round), so the fastest honest build is the same week in an app shell. A native iMessage extension comes after real testers say the loop is fun.
+- **One self-contained HTML string** (`scripts/bundle-prototype.mjs`): scripts inlined, pictures as data URIs. No server, no network, works offline, and the page and the app run the same files from `prototype/`.
+- **Phone layout only in the app.** The bundler adds an `app` class: no fake phone frame, chat full screen, day chips and Next along the bottom, safe-area padding. The web page is unchanged.
+- **Expo SDK 58, managed workflow, EAS cloud build.** His MacBook Air overloads easily, so the build runs on EAS, not in Xcode on his Mac.
+- **Bundle id `com.abhikamboji.strollpatrol`, version 0.6.0, build 1.** Version follows the prototype round (v0.6). `usesNonExemptEncryption: false` so TestFlight doesn't stop on export compliance.
+- **TestFlight internal only.** No testers, no groups, no invites. No friends are added yet.
+- **Icon:** the capybara ranger sticker on a sky and hill, drawn with free tools (cairosvg and Pillow).
+
+## 2026-12-12 · 0.7.0 (build 1)
+
+- **First upload is 0.7.0, not 0.6.0.** 0.6.0 was never uploaded; v0.7 adds the install step for friends without the app and who's-who cats (Abs orange with bandana, one friend black with backpack, another grey with camera).
+- **No GitHub repo needed for the first upload.** This session can't create repos, and computer use can't type in Terminal. The source goes to the Mac as one file from the project, and one Terminal line unpacks it and runs `eas build --auto-submit`.
+- **No ascAppId in eas.json.** EAS submit finds or creates the App Store Connect app from the bundle id when Abs signs in with his Apple ID.
+
+## 2026-12-12 · 0.7.0 (build 2) · repo and EAS link
+
+- **Repo is bhianerd/stroll-patrol-app, not bhianerd/stroll-patrol.** That name already holds the native Xcode prototype (bundle id `com.bhianerd.strollpatrol`) with its own PR history; Abs chose a new repo over overwriting it. From here on, every change goes in as a branch and PR.
+- **Build 2, not build 1.** `v0.7.0-build1` was already tagged and 0.6.0 build 1 may already be on TestFlight, so the build number moves up to stay ever-increasing.
+- **EAS project linked with `eas-cli init`** (owner abhikamboji); `app.json` now carries the project id.
+
+## 2026-12-12 · Hands-off TestFlight submits
+
+- **eas.json submit uses the App Store Connect API key** (Key ID HV4UQFXG9B, issuer from Krillion Chat's scripts) and `ascAppId` 6846482966, so `eas build --auto-submit` needs no Apple ID sign-in. The key path is absolute because EAS doesn't expand `~`.
+- **Signing reuses the account's existing distribution certificate** (shared with Village Paws); EAS created the provisioning profile with the API key.
+- **What to Test is set through the App Store Connect API**, not `--what-to-test`: Expo allows that flag on the Enterprise plan only.
+- **The App Store Connect record had to be made by hand once** (New App): Apple's API can't create apps.
+- **Node on this Mac times out reaching api.expo.dev over IPv6**; run eas-cli with `NODE_OPTIONS=--dns-result-order=ipv4first` if credential or submit steps fail with ETIMEDOUT.
+
+## 2026-12-12 · Automated testing
+
+- **Node's built-in test runner (`node --test`) plus jsdom, not Jest.** The game is plain browser JS loaded by script tags, so the real test is playing the week in a DOM. jsdom is the only new dependency (dev only); no Babel or Jest config to keep in step with Expo. The whole suite runs in about 15 seconds.
+- **Small pure-logic module, behavior unchanged.** The call-time pick and the Friday vote tally moved from `week.js` into `prototype/logic.js` so they can be unit tested. Every round on six answer paths was played before and after the move and produced identical chat HTML.
+- **Playthroughs test both the web page and the shipped app.** One test plays `assets/prototype-html.js` (what the WebView loads), so a stale or broken bundle fails CI before a TestFlight build.
+- **CI on every PR and on main**, two jobs: game tests plus the bundle-freshness check, and a Metro `expo export` of the iOS JS. No secrets, no builds, no simulators in CI.
+- **Simulator smoke test is Maestro, Mac only, on demand.** Maestro drives the WebView by its visible text and checks results in code; `simctl recordVideo` keeps a clip and the flow saves three checkpoint screenshots. It builds the simulator app on EAS so the MacBook Air doesn't compile, and it refuses to start if another simulator is running. It's for flow changes only, matching Abs's dev setup.
+- **No version bump or CHANGELOG entry.** This is test infrastructure only; the CHANGELOG holds user-facing notes per build.
+
+## 2026-12-12 · TestFlight groups and public link
+
+Set up with the App Store Connect API key (app 6846482966), the same shape as Abs's other apps:
+
+- **Internal group "Abs"** (id 63b3ade9-70bb-4eca-a152-34dd8ed9a106): Abs only, `hasAccessToAllBuilds` on, so every new build shows up for him as soon as Apple finishes processing it. No beta review needed.
+- **External group "Friends"** (id 00f9d7c9-589c-481b-9aad-898479ddb921): a public TestFlight link (kept out of this repo), limited to 50 testers, feedback on (Village Paws uses the same limit). Nobody is invited by email; Abs shares the link himself.
+- **Test information** copied from Village Paws where it matches: beta review contact and feedback email. The description was written for Stroll Patrol, with no sign-in or demo account needed.
+- **Every later build** for friends: after upload, (1) set What to Test from the CHANGELOG entry (`POST /v1/betaBuildLocalizations`, en-US `whatsNew`; Expo's `--what-to-test` needs their Enterprise plan), (2) add the build to "Friends" (`POST /v1/betaGroups/{Friends id}/relationships/builds`), (3) submit it for beta app review (`POST /v1/betaAppReviewSubmissions`). Builds after the first one usually clear review faster. The "Abs" group needs nothing.
+- 0.7.0 build 2 was submitted for beta app review on 2026-12-12; the public link starts working once Apple approves it.
+
+## 2026-12-12 · Placeholder friends instead of real ones (0.7.1, build 3)
+
+- **No real people in the app.** Abs asked to take the two real friends out: Stroll Patrol is meant for any friend group, not one. The scripted friends are now **Juniper** (J, black cat with the backpack) and **Rowan** (R, grey cat with the camera). Both are tree names that fit the trail theme, keep the same initials so the script's keys didn't change, and read as gender-neutral, so the copy uses "they".
+- **The player is "You", not Abs.** The chat, cat tags, voice stamps and the "then vs. now" card say "You"; picture alt text says "Your cat". The kickoff invite on a friend's phone says "A friend invited you".
+- **Group chat is "Trail Crew"**, replacing the real group's name.
+- **Personal details swapped for neutral ones:** the "looking forward to" draft, the Campfire draft and Rowan's Campfire line no longer refer to real plans, places or jobs. The Thursday photo file is renamed `photo-juniper.png` (it was always a generic desk drawing).
+- **The "How we got here" log** (hidden in the app, still in the bundle) uses the same placeholders and calls the organiser "the host".
+- **A test guards it:** `test/app-bundle.test.js` fails if the shipped bundle's text names Abs; the real friends' names were checked before this repo went public and aren't listed here.
+- **Patch bump, 0.7.1 build 3.** Copy and names only; the week's logic is unchanged.
+- **Build 2 still has the old names.** It went to the Friends group's beta review with them, and its What to Test mentions them. Build 3 should replace it there (and the TestFlight beta description should be checked for names) before the public link is shared.
+
+## 2026-12-12 · Cat picker pictures in the app (0.7.2, build 4)
+
+- **The bug:** in the TestFlight app the character picker showed no cats, and after picking, your own avatar went blank too. The bundler made pictures self-contained by finding literal file names like `cat8-3.png` in the scripts and swapping in data URIs. The picker builds its names at runtime (`` `cat8-${n}.png` ``), so the regex never saw them and the WebView, which loads the game from a string with no files beside it, had nothing to load. The web page worked because the files sit next to it.
+- **The fix:** the bundler now puts every picture in prototype/ into one `window.SP_ASSETS` map (file name to data URI) at the top of the page, and `img()` in engine.js looks names up there, falling back to the file name on the web page. Any name, literal or built at runtime, resolves the same way, and each picture is stored once, so the bundle shrank from about 2.2 MB to 1.8 MB.
+- **Checked at bundle time:** `npm run bundle` fails if a script names a picture that isn't in prototype/.
+- **Checked by a test:** `test/app-bundle.test.js` plays the shipped bundle's whole week and fails if any picture shown is not a data URI, and checks that all eight cats appear on the picker. It failed on the 0.7.1 bundle (eight blank cats) and passes now.
+- **Other screens:** postcards, the trail scene, reactions and the ranger used literal names and already showed; they now go through the same lookup.
+- **Patch bump, 0.7.2 build 4.** A fix, no new features.
+
+## 2026-12-12 · The real app: native iMessage app, no server
+
+Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: plan for the real app" (Claude Doc), summarized in `docs/REAL_APP.md`.
+
+- **A native iMessage app, not more Expo.** The game has to live in the group chat. Expo's add-on for extra Apple targets (expo-apple-targets) has no Messages extension type, and React Native can't run inside Messages. Abs's three earlier iMessage games (Krillion Chat, MapTap Chat, the first Stroll Patrol) are all XcodeGen projects with a Messages extension, so the real app follows them.
+- **The prototype's screens become the game's core, run in a web view inside the extension.** Krillion Chat already runs a web view in Messages and solved the sheet-collapse-on-drag bug. This keeps the trail look, art and copy, and lets the game logic be tested in Node on every PR (no Mac needed). The Swift side stays a thin shell: open bubbles, send bubbles, photos.
+- **Same repo, same App Store record and bundle id.** The native project goes in `native/`; TestFlight, the "Abs" and "Friends" groups and the version line carry on. The Expo wrapper stops shipping once the native build is out, because both share build numbers.
+- **bhianerd/stroll-patrol stays untouched.** Its map-grid trek (Dec 9) was replaced by the prototype's week loop. Borrowed ideas only: state in the bubble link, merge by player, a Playground containing app.
+- **No server in v1.** The crew's state rides in each bubble's link, like all three earlier games. Supabase's free plan already has two active projects (village-paws, spark), so a third would be paid. Voice stamps come later on CloudKit (free).
+
+## 2026-12-12 · Game core (`core/`)
+
+- **One state per crew, one entry per friend.** Each friend only edits their own entry and bumps its sequence number, so two friends answering from the same bubble merge with nothing lost (keep the higher sequence per friend). Same idea as the first Stroll Patrol's "merge by player".
+- **The calendar is worked out, never sent.** Kickoff day is the Trailhead; then Monday to Wednesday trail card, Thursday bounty, Friday fork, Saturday Campfire, Sunday postcard. The first Sunday after kickoff closes week 1. Every phone computes the same week and beat from the kickoff date.
+- **Ties and picks use the crew's seed**, so every phone agrees without a message: Friday's tie-break, and the fork's places. Each crew walks its own shuffled order of the place library, two a week, so no place is offered twice until all have been; then the order starts again as a return trip. This needs no history in the link, which only carries two weeks.
+- **Faces, never counts of who's missing.** The core only answers "who did this", never "who didn't".
+- **Link format:** JSON, deflate (built into Safari), base64url, version prefix `1`. Budget 4,500 of Apple's 5,000 characters. A link carries this week and last week; if a worst-case crew (4 friends, every answer at its length limit) would go over, it carries this week only. Each phone keeps older weeks in its own passport.
+- **Limits:** names 16, Trailhead guess 120, Campfire answer 280, uphill line 140, bounty word 24.
+- **Copy and places live in `core/content.js`,** apart from the rules, with no real people's names. Trailhead guesses are generic now ("We actually do a call").
+
+## 2026-12-12 · The real app's screens (`web/`)
+
+- **One page, every beat.** `web/index.html` loads the game core (`web/core` is a link to `core/`, so there is one copy) and `web/app.js`, which picks the screen from the date and the crew's state: start or join (cat, name, trailhead guess), trail card, Thursday bounty, Friday fork, campfire, Sunday postcard. The iMessage extension shows it in a WKWebView; `docs/REAL_APP.md` lists the bridge messages.
+- **Pictures are bundled files** in `web/art/`, loaded from the app bundle, never by URL. A test fails if any picture the game names or shows is missing, which is the check that would have caught the blank-cat bug.
+- **Faces, never counts.** Bubbles and screens name who did something ("Sam and Lee sat by the fire") and never who didn't. A test scans every caption and screen for counts like "2 of 3".
+- **Campfire answers stay hidden until Sunday**, and only answers OK'd for the postcard appear on it. Trailhead guesses stay sealed until week 4.
+- **A skipped trailhead guess can be sealed later** from the trail card, until week 4.
+- **The bounty photo goes in the chat as its own message** (the native photo picker), not inside the link, which can't hold a picture. The word rides in the link.
+- **Once a month, a nudge for a real call.** The week-4 postcard offers "Suggest a call in the chat", which only puts a line in the compose field for the person to send or not.
+- **Everything friends type is shown as text, never HTML** (all screens build elements with textContent; a test feeds a name like `<b>x</b>`).
+- **Trail Playground.** `web/playground.js` is the containing app's screen: three pretend friends on one phone and a "Next day" button, so anyone can try a whole week alone. Opening `web/index.html` in a browser starts it too, for previews.
+- **No screenshots in this PR.** The cloud machine couldn't download a headless browser; screenshots come from the first simulator build on the Mac.
+
+## 2026-12-12 · The native iMessage app (`native/`), 0.8.0 build 5
+
+- **Shape:** an XcodeGen project like Krillion Chat and MapTap Chat. A Messages extension shows the game page (`web/`) in a WKWebView and does the Messages work: hands the page the opened bubble, sends the page's bubbles, keeps this phone's full copy of the crew per chat, opens the photo picker. The containing app is Trail Playground, the same page with pretend friends.
+- **Same App Store record and bundle id** as the Expo prototype (`com.abhikamboji.strollpatrol`, app 6846482966), so TestFlight groups, the public link and testers carry over. The extension is `com.abhikamboji.strollpatrol.messages`; automatic signing with the API key creates its ID on the first archive.
+- **The page is copied into each bundle at build time** (`native/scripts/copy-web.sh`, following the `web/core` link), so there's one copy of the page and rules in git and the bundles still hold real files. Pictures load from the bundle, never a URL.
+- **One bubble per beat.** The link carries the beat key (`b=`). A send for the same beat reuses the open bubble's session, so it updates in place; a second send in the same opening (a vote, then the uphill line) reuses the session just sent. If Messages refuses a straight send, the bubble goes in the compose field for the person to tap send (Krillion's fallback).
+- **Drag fix from Krillion:** if the sheet collapses within 1.5 seconds of a drag that started in the page, it opens again.
+- **Bounty photos** go in the compose field as their own message (PHPicker needs no photo permission).
+- **Player id** is the first 8 hex characters of Messages' per-chat local participant id. It differs per device, which is fine: each device only writes its own entry.
+- **Build number 5.** Build 4 is the Expo 0.7.2 picker fix; tags on main end at v0.7.1-build3 and the CHANGELOG at 0.7.2 build 4, so 5 is the next free one. Minor bump to 0.8.0 because it's a new app.
+- **Upload:** `native/scripts/archive.sh` archives and uploads with `ExportOptions.plist` (destination upload) and the App Store Connect API key on the Mac, Krillion's pattern. No secrets in the repo.
+- **CI:** a macOS job (`.github/workflows/native.yml`) builds the app for the simulator, unsigned, and checks both bundles carry the page, core and art. It runs only when `native/` changes because macOS minutes count 10x on the free plan.
+- **Icons** come from the existing ranger capybara icon (`native/scripts/make-icons.py`), cropped to 4:3 for the iMessage set.
+
+## 2026-12-12 · Postcard scene library (12 places), crew cats drawn by the app
+
+- **What:** `art/postcards.py` draws 12 postcard scenes into `web/art/` (the first 4 redrawn, 8 new). Each scene holds the place, its title and the ranger, and leaves the ground open. The page (`.scene .crewcats`) and the bubble card (`Card.image`, via a `cats` list in the bubble) draw the crew's own cats on it: 12% of the width each, centred at 44% across, feet at 95% down.
+- **Why:** the old postcards had "Week N", stamps and four fixed cats baked in, which would be wrong for every real crew. Abs asked whether postcards run out after a month: with 12 places and Friday offering 2 a week from each crew's own shuffled order, a crew sees no repeat for 6 weeks, and a fresh scene costs one function in `art/postcards.py`, no server. Generating art per crew on a server was ruled out (cost, privacy, an outage would break Sunday).
+- **Safety:** the native side only draws bundled art; a cat name with a slash or `..`, or one not in the bundle, is skipped. At most 4 cats.
+- **Ships in:** 0.8.0 build 5 (tags still end at v0.7.2-build4, so build 5 is free).
+
+## 2026-12-12 · 0.8.0 build 5 upload fixes
+
+- **The extension target is `app-extension.messages`, not `app-extension`.** With the plain type, Xcode never used the "iMessage App Icon" set, and App Store Connect refused the upload for missing 120x90 and 81x60 iMessage icons. Krillion Chat uses the same type.
+- **Both targets set `TARGETED_DEVICE_FAMILY: "1"` themselves.** XcodeGen's per-target default (iPhone and iPad) overrides the project-level setting. An iPad-capable app that is portrait only is refused for iPad multitasking, and builds 2-4 were iPhone only too.
+- **`native/scripts/check.sh` can fail on a busy Mac.** The web tests wait a fixed 15 ms between steps, so with load averages above 150 a different test fails each run. CI on the same commit passed. A sturdier wait in `test/web.test.js` would fix it.
+
+## 2026-12-13 · Debug-only test hooks for scripted simulator runs
+
+- **What:** two hooks in `GameWeb.swift`, compiled only into Debug builds: `sp-today.txt` in the container's Documents sets the game's day, and `sp-run.js` there is run in the page (its result goes to `sp-out.txt`). `native/scripts/sim/month.py` uses them to play a whole month of Trail Playground with three pretend friends, record a video and save checkpoint screenshots; `dayserver.py` lets a Messages run change the day over HTTP.
+- **Why:** Maestro could not read the web view on the shared Mac (its hierarchy call hung and came back empty), and playing by screenshots costs too many tokens. Clicking the page's own buttons from a script plays every beat in about 5 minutes and checks each screen in code.
+- **Limits:** a script click is not a finger tap, so tap-timing bugs (a tap right after a card appears) still need a hand check on a phone. In the Playground the page starts itself from the JS clock, so the day hook only affects Messages; `month.py` sets the Playground's start day through `SP_PLAY.start` instead.
+- **Safety:** both hooks sit inside `#if DEBUG`. TestFlight and App Store builds are Release builds and never read these files.
+
+## 2026-12-14 · 0.8.1 build 6 · a full first week for late starts
+
+- **What:** a crew that starts on a Thursday, Friday or Saturday ends week 1 on the Sunday after next, not the next day or two. `firstSunday` in `core/game.js` adds the extra week; `beatOn` makes the lead-in days before week 1's Monday quiet `trail` days, so week 1 still has one bounty, one fork, one campfire and one postcard.
+- **Why:** the simulated month run (Dec 13) showed a Friday start getting a nearly empty first postcard on Sunday. Abs picked this fix. Sunday to Wednesday starts are unchanged (a Wednesday start keeps its 4-day week 1, with Thursday to Saturday still in it).
+- **Lead-in days are trail days, not a repeat of Friday or Saturday.** A second fork or campfire in week 1 would overwrite the first one's answers, and the trail check-in is the lightest ask while friends are still joining. The bubble for `trail` in week 1 updates in place, so the lead-in adds no extra bubbles.
+- **Postcard rotation unchanged:** week numbers still run 1, 2, 3 with postcards a week apart, so Friday's places still come from each crew's shuffled order of all 12 by week number. Tests check every start day, Sunday through Saturday.
+- **Trail Playground:** in TestFlight builds it starts on the phone's real date, so a late start can be tried there only on a Thursday to Saturday. `month.py --start` (Debug build) picks any start day.
+- **Version:** 0.8.1 build 6 in `native/project.yml`.
+
+## 2026-12-14 · 0.8.2 build 7 · voice stamps
+
+- **What:** a Trail mic under every day's card. Record up to 15 seconds, hear it back, save it for Sunday; the postcard plays the week's stamps. Details in `docs/VOICE_STAMPS.md`.
+- **Storage:** the app's public CloudKit database (Abs: "Go with iCloud"), so stamps count against the app's free quota, not friends' own iCloud storage. Audio is encrypted on the phone with the recorder's own key, which only rides in the chat's bubbles. Saving needs an iCloud sign-in; the card says so when there isn't one.
+- **Clean-up:** each phone deletes the stamps it saved about five weeks later. Long enough to replay a month's postcards, short enough to keep storage small. A redo deletes the stamp it replaced.
+- **15 seconds, one a day:** the prototype said 10 seconds; 15 gives room for a sentence or two and keeps a stamp near 60 KB. One a day keeps a full week of four friends inside one bubble's link.
+- **Native recorder, not the web view's:** the page asks the native side to record (AVAudioRecorder) and play, through its own `voice` bridge, because a web view's microphone inside a Messages extension isn't dependable. The same bridge runs in Trail Playground with on-phone storage, so stamps can be tried on one phone.
+- **Version:** 0.8.2 build 7, on top of 0.8.1 build 6 (PR #14).
+- **Postcard Send on screen:** ChatGPT's playtest found Send below the fold on the week 4 postcard (about 802 to 1048 pt on an 812 pt screen). Abs: "Fix Send button too". Send now sits in a bar pinned to the bottom of the sheet (`.sendbar`, sticky), with the trail mic above it, so it shows without scrolling on every postcard. `month.py` fails the run if Send isn't on screen at the top of a postcard.
+
+## 2026-12-14 · Catch-up for missed days
+
+- **What:** a step of this week whose day has passed and that you haven't done (the Mon to Wed check-in, Thursday bounty, Friday vote, Saturday campfire) shows under today's card as "Missed a day this week?" and can still be done, through Sunday. Tapping one opens that step with "← Back to today"; once it's in, it's no longer offered.
+- **Why:** Abs tried week 1 and couldn't do a step he'd missed. Each day only showed its own step, so forgetting Thursday locked you out of it for good and kept you off that postcard.
+- **Limits:** it closes when the next week starts on Monday. A postcard someone already sent to the chat doesn't change, but the postcard everyone opens on Sunday picks up late answers. A late Friday vote can still change the week's place.
+- **Checks:** two jsdom tests, plus `native/scripts/sim/catchup.py` on the simulator. Before the fix it reported 3 issues; after it, 0.
+
+## 2026-12-15 · iMessage-only app, Trail Playground for tests only
+
+- **What:** friends install an iMessage-only app. Its containing app (target `StrollPatrol`, `application.messages`) is Apple's Messages stub: no code of its own, `LSApplicationLaunchProhibited`, so nothing appears on the home screen. The game is only in the Messages app drawer. Bundle ids stay the same (`com.abhikamboji.strollpatrol` and `.messages`), so build 8 updates build 7 in place.
+- **Why:** friends opened Trail Playground from the home screen and took it for the game. Abs: "can we also remvoe the trail playground app, people think thats the main app even though it is the messenger app".
+- **Trail Playground stays for tests:** it's now its own target and scheme (`TrailPlayground`, bundle id `com.abhikamboji.strollpatrol.playground`, sources in `native/Playground/`). `month.py`, `voice.py` and `catchup.py` install and drive it on the simulator as before. `archive.sh` archives only the `StrollPatrol` scheme and stops the upload if the archive has a home screen app, a `Web/` folder outside the extension, or Trail Playground.
+- **Version:** 0.8.3 build 8 (also carries the catch-up for missed days, PR #18).
+- **The stub still needs its own app icon:** App Store Connect refused the first build 8 upload ("Missing Info.plist value ... CFBundleIconName"). `native/MessagesApp/Assets.xcassets` now carries the same AppIcon as Trail Playground. It doesn't put anything on the home screen. `archive.sh` checks for it before uploading. The refused upload didn't use up build number 8.
+
+## 2026-12-16 · 0.8.4 build 9 · tester log
+
+- **What:** the iMessage app asks for a first name once ("Ranger sign-in", with Skip), then on each open adds one row to a log: first name, app version and build, phone model id, iOS version, a random id for this install, and the time. Opens of the same build within 10 minutes count as one. Nothing from chats, crews or answers is sent.
+- **Why:** public TestFlight link testers show as Anonymous in App Store Connect. Abs: "can we have a tester log in stroll patrol too", like Daily Doodle's.
+- **Storage:** a new add-only table `stroll_tester_log` (and a `stroll_testers` view, one row per phone) in the free daily-doodle Supabase project, next to Daily Doodle's own table. The app ships only the publishable key; it can insert those columns and read nothing back. CloudKit's public database was the other option; Supabase won because the table and view are readable in the dashboard and through the Supabase connector without the CloudKit console, and the code is shared with Daily Doodle's log.
+- **Where:** `native/Shared/TesterLog.swift` (logic and sink, tested by `native/Tests/TesterLog`), `GameWeb` (its own `tester` bridge), `web/app.js` (`SP_APP.tester`, the card). On in the iMessage app. Trail Playground turns it on only in a Debug build launched with `-SPTesterLog`, which `native/scripts/sim/tester.py` uses to test it on the simulator. Debug rows have `is_debug` true and stay out of the view.
+- **Version:** 0.8.4 build 9.

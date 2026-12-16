@@ -1,0 +1,263 @@
+// Plays the real app's screens (web/) in jsdom through the playground: three pretend friends on one
+// phone, kickoff on a Sunday, through a whole week and on to the week-4 reveal.
+const test = require("node:test");
+const assert = require("node:assert");
+const fs = require("node:fs");
+const path = require("node:path");
+const { JSDOM } = require("jsdom");
+
+const WEB = path.join(__dirname, "..", "web");
+
+function pageHtml() {
+  return fs.readFileSync(path.join(WEB, "index.html"), "utf8").replace(
+    /<script src="([^"]+)"><\/script>/g,
+    (_, f) => `<script>${fs.readFileSync(path.join(WEB, f), "utf8")}</script>`);
+}
+
+function boot() {
+  const sent = [], errors = [], shown = new Set();
+  const dom = new JSDOM(pageHtml(), {
+    runScripts: "dangerously",
+    url: "https://stroll.test/",
+    beforeParse(w) {
+      Object.assign(w, { CompressionStream, DecompressionStream, Response, Blob, TextEncoder, TextDecoder });
+      w.SP_NO_AUTOPLAY = true;
+      w.addEventListener("error", (e) => errors.push(e.message));
+    },
+  });
+  const w = dom.window, d = w.document;
+  w.console.error = (...a) => errors.push(a.join(" "));
+  // Record every picture the page ever shows.
+  new w.MutationObserver(() => d.querySelectorAll("img").forEach((i) => shown.add(i.getAttribute("src")))).observe(d.body, { childList: true, subtree: true });
+  return { w, d, sent, errors, shown };
+}
+
+// The postcard's Send (or "Postcard sent.") sits in the bar pinned to the bottom of the sheet, as the
+// last thing on the postcard, so it shows without scrolling however long the back gets.
+function sendBarHolds(d, label) {
+  const pc = d.querySelector("section.pc");
+  assert.ok(pc, "no postcard on screen");
+  const bar = pc.lastElementChild;
+  assert.ok(bar && bar.classList.contains("sendbar"), "the send bar is the postcard's last part");
+  assert.strictEqual(bar.textContent.trim(), label);
+  assert.strictEqual(d.querySelectorAll(".sendbar").length, 1);
+}
+
+const tick = () => new Promise((r) => setTimeout(r, 15));
+const text = (d) => d.getElementById("app").textContent;
+async function click(d, label) {
+  const b = [...d.querySelectorAll("button")].find((x) => x.textContent.trim() === label || x.getAttribute("aria-label") === label);
+  assert.ok(b, `no button "${label}" in: ${text(d).slice(0, 200)}`);
+  assert.ok(!b.disabled, `button "${label}" is disabled`);
+  b.click(); await tick();
+}
+async function type(w, el, value) { el.value = value; el.dispatchEvent(new w.Event("input")); await tick(); }
+async function seat(t, i) { await click(t.d, t.w.SP_PLAY.SEATS[i].label); }
+async function nextDay(t, n = 1) { for (let k = 0; k < n; k++) await click(t.d, "Next day ›"); }
+const lastSend = (t) => t.w.SP_PLAY._p.log[0];
+
+async function join(t, i, catName, name, guess) {
+  await seat(t, i);
+  await click(t.d, catName);
+  await type(t.w, t.d.querySelector("input[type=text]"), name);
+  await click(t.d, "Next");
+  if (guess) { await type(t.w, t.d.querySelector("textarea"), guess); await click(t.d, "Seal it and send"); }
+  else await click(t.d, "Skip the guess for now");
+}
+
+test("a crew of three plays a whole week, then the week-4 reveal", async () => {
+  const t = boot();
+  const sends = [];
+  const host = t.w.SP_HOST;
+  t.w.SP_HOST = (m) => { if (m.type === "send") sends.push(m); host(m); };
+  await t.w.SP_PLAY.start({ today: "2026-12-13" }); // a Sunday kickoff
+  await tick();
+
+  // Start and join
+  assert.match(text(t.d), /Start a trail/);
+  await join(t, 0, "Orange cat", "Sam", "We actually do a call");
+  assert.match(lastSend(t), /Stroll Patrol · Sam is on the trail/);
+  await seat(t, 1);
+  assert.ok(t.d.querySelector('[aria-label="Orange cat"]').disabled, "a taken cat can't be picked");
+  await join(t, 1, "Black cat", "Lee", "");
+  await join(t, 2, "Grey cat", "Kit", "Someone visits someone");
+  assert.match(lastSend(t), /Sam, Lee and Kit are on the trail/);
+  assert.match(text(t.d), /trail opens tomorrow/);
+
+  // Monday: the trail card
+  await nextDay(t);
+  await seat(t, 0);
+  await type(t.w, t.d.querySelector("input[type=text]"), "pancakes");
+  await click(t.d, "Check in");
+  await seat(t, 1);
+  assert.match(text(t.d), /Sam: pancakes/);
+  assert.match(text(t.d), /skipped your trailhead guess/, "a skipped guess can be sealed later");
+
+  // Thursday: bounty
+  await nextDay(t, 3);
+  await seat(t, 0);
+  assert.match(text(t.d), /Thursday bounty/);
+  await click(t.d, "📷 Add a photo");
+  assert.match(t.w.SP_PLAY._p.log[0], /added a photo/);
+  await type(t.w, t.d.querySelectorAll("input[type=text]")[0], "busy");
+  await click(t.d, "Send");
+  assert.match(lastSend(t), /Thursday bounty · Sam found something/);
+
+  // Friday: fork, two to one
+  await nextDay(t);
+  const placeNames = () => [...t.d.querySelectorAll(".vote b")].map((b) => b.textContent);
+  await seat(t, 0); const [a, b] = placeNames();
+  await click(t.d, a);
+  await type(t.w, t.d.querySelector(".card input"), "my sister's visit");
+  await click(t.d, "Add it");
+  await seat(t, 1); await click(t.d, b);
+  await seat(t, 2); await click(t.d, a);
+  assert.match(lastSend(t), new RegExp(`${a} or ${b}\\? · Sam, Lee and Kit picked a way`));
+
+  // Saturday: campfire. Sam shares, Lee keeps it private, Kit sits out.
+  await nextDay(t);
+  await seat(t, 0);
+  await type(t.w, t.d.querySelector("textarea"), "Finished the bookshelf");
+  await click(t.d, "Add to the fire");
+  await seat(t, 1);
+  await click(t.d, t.d.querySelectorAll(".chips button")[2].textContent);
+  await type(t.w, t.d.querySelector("textarea"), "PRIVATE LINE");
+  t.d.querySelector(".opt input").click();
+  await click(t.d, "Add to the fire");
+  await seat(t, 2);
+  assert.match(text(t.d), /Sam and Lee sat by the fire/);
+  assert.doesNotMatch(text(t.d), /PRIVATE LINE|Finished the bookshelf/, "campfire answers stay hidden until Sunday");
+
+  // Sunday: the postcard
+  await nextDay(t);
+  const pc = text(t.d);
+  assert.match(pc, new RegExp(`Postcard from ${a}`));
+  assert.match(pc, /Finished the bookshelf/);
+  assert.doesNotMatch(pc, /PRIVATE LINE/, "an answer not OK'd for the postcard stays off it");
+  assert.match(pc, /Sam: busy/);
+  assert.doesNotMatch(pc, /We actually do a call/, "guesses stay sealed before week 4");
+  sendBarHolds(t.d, "Send the postcard to the chat");
+  await click(t.d, "Send the postcard to the chat");
+  assert.match(lastSend(t), new RegExp(`Postcard from ${a} · Week 1`));
+  sendBarHolds(t.d, "Postcard sent.");
+  // The scene has no cats of its own: the crew's three cats are drawn on it, in the page and the bubble.
+  const shown = [...t.d.querySelectorAll(".scene .crewcats img")].map((i) => i.getAttribute("src"));
+  assert.equal(shown.length, 3);
+  assert.equal(new Set(shown).size, 3, "each friend's own cat, once");
+  const pcSend = sends[sends.length - 1].bubble;
+  assert.equal(pcSend.cats.length, 3);
+  assert.deepEqual(pcSend.cats.map((c) => "art/" + c).sort(), shown.slice().sort());
+  assert.ok(sends.slice(0, -1).every((s) => !s.bubble.cats), "only the postcard bubble carries cats");
+
+  // Week 4 Sunday: guesses unsealed
+  await nextDay(t, 21);
+  assert.match(text(t.d), /Week 4 · reveal/);
+  assert.match(text(t.d), /Sam: We actually do a call/);
+  assert.match(text(t.d), /Kit: Someone visits someone/);
+  assert.match(text(t.d), /Suggest a call in the chat/);
+  sendBarHolds(t.d, "Send the postcard to the chat"); // the longest postcard, with the reveal on it
+
+  // Nobody is ever counted as missing
+  const all = sends.map((s) => s.bubble.caption + " " + s.bubble.sub).join("\n") + text(t.d);
+  assert.doesNotMatch(all, /\b\d+ of \d+\b|didn't|missing|left out|hasn't/i);
+  // Every link fits in one bubble, and every bubble has a beat key
+  sends.forEach((s) => { assert.ok(s.token.length <= 4500); assert.match(s.bubble.key, /^\w+\.\d+\.\w+$/); });
+  assert.deepStrictEqual(t.errors, []);
+
+  // Every picture the page showed is bundled with the app
+  assert.ok(t.shown.size > 10);
+  t.shown.forEach((src) => assert.ok(fs.existsSync(path.join(WEB, src)), `missing art: ${src}`));
+});
+
+test("the postcard's send bar sticks to the bottom of the screen", () => {
+  const css = fs.readFileSync(path.join(WEB, "style.css"), "utf8");
+  const rule = (css.match(/\.sendbar\{([^}]*)\}/) || [])[1] || "";
+  assert.match(rule, /position:sticky/);
+  assert.match(rule, /bottom:0/);
+  assert.match(rule, /background:var\(--cream\)/, "opaque, so the recap scrolls under it");
+  assert.match(rule, /safe-area-inset-bottom/, "clear of the home indicator");
+  // Nothing above it may clip it: no overflow on the page's own wrappers.
+  assert.doesNotMatch(css, /(html|body|#app|\.pc)[^{]*\{[^}]*overflow:(hidden|auto|scroll)/);
+});
+
+test("every picture the game names is bundled in web/art", () => {
+  const C = require("../core/content.js");
+  const named = [...C.CATS.map((c) => c.art), ...C.PLACES.map((p) => p.art)];
+  const app = fs.readFileSync(path.join(WEB, "app.js"), "utf8");
+  (app.match(/[\w-]+\.png/g) || []).forEach((f) => named.push(f));
+  named.forEach((f) => assert.ok(fs.existsSync(path.join(WEB, "art", f)), `missing web/art/${f}`));
+});
+
+test("friends' names show as plain text, never as HTML", async () => {
+  const t = boot();
+  await t.w.SP_PLAY.start({ today: "2026-12-13" }); await tick();
+  await join(t, 0, "Orange cat", "<b>x</b>", "");
+  await seat(t, 1);
+  assert.match(text(t.d), /<b>x<\/b> is already here/);
+  assert.strictEqual([...t.d.querySelectorAll("#app b")].some((b) => b.textContent === "x"), false);
+});
+
+test("opening a bubble from another phone merges with this phone's copy", async () => {
+  const t = boot();
+  await t.w.SP_PLAY.start({ today: "2026-12-13" }); await tick();
+  await join(t, 0, "Orange cat", "Sam", "");
+  await join(t, 1, "Black cat", "Lee", "");
+  await nextDay(t);
+  await seat(t, 0);
+  await type(t.w, t.d.querySelector("input[type=text]"), "one");
+  await click(t.d, "Check in");
+  // Lee opens the newest bubble; Lee's phone still holds its own older copy.
+  const P = t.w.SP_PLAY._p;
+  const newest = P.chat;
+  await t.w.SP_APP.load({ token: newest, saved: P.saved.seat0002, me: "seat0002", today: "2026-12-14" });
+  const st = t.w.SP_APP._state.st;
+  assert.strictEqual(st.p.seat0001.w[1].t, "one");
+  assert.strictEqual(st.p.seat0002.n, "Lee");
+  assert.strictEqual(t.w.SP_APP.view(), "trail");
+});
+
+test("a missed day stays open until Sunday's postcard (catch-up)", async () => {
+  const t = boot();
+  await t.w.SP_PLAY.start({ today: "2026-12-13" }); // a Sunday kickoff
+  await tick();
+  await join(t, 0, "Orange cat", "Sam");
+  await join(t, 1, "Black cat", "Mo");
+  await nextDay(t, 4); // Thursday
+  await seat(t, 0);
+  await type(t.w, t.d.querySelector("input[placeholder='One word for your week']"), "pinecone");
+  await click(t.d, "Send");
+  await nextDay(t); // Friday: Mo missed Thursday's bounty, and Monday's check-in
+  await seat(t, 1);
+  assert.match(text(t.d), /Missed a day this week\?/);
+  assert.match(text(t.d), /Mon to Wed check-in/);
+  await click(t.d, "Thursday bounty");
+  assert.match(text(t.d), /← Back to today/);
+  await type(t.w, t.d.querySelector("input[placeholder='One word for your week']"), "coffee");
+  await click(t.d, "Send");
+  assert.match(text(t.d), /Your photo goes in the chat|Your bounty is in/);
+  await click(t.d, "← Back to today");
+  assert.match(text(t.d), /Friday fork/);
+  assert.doesNotMatch(text(t.d), /Thursday bounty/); // done now, so no longer offered
+  await nextDay(t); // Saturday: Mo also skipped Friday's vote
+  await seat(t, 1);
+  await click(t.d, "Friday vote");
+  t.d.querySelectorAll("#app .vote button")[1].click(); await tick();
+  await nextDay(t); // Sunday
+  await seat(t, 0);
+  assert.match(text(t.d), /Mo: coffee/);
+  assert.doesNotMatch(text(t.d), /Missed a day this week\?.*Thursday bounty/); // Sam did Thursday
+  assert.deepStrictEqual(t.errors, []);
+});
+
+test("nothing is offered as missed before its day has passed", async () => {
+  const t = boot();
+  await t.w.SP_PLAY.start({ today: "2026-12-13" });
+  await tick();
+  await join(t, 0, "Orange cat", "Sam");
+  await nextDay(t, 2); // Tuesday
+  await seat(t, 0);
+  assert.doesNotMatch(text(t.d), /Missed a day this week\?/);
+  await nextDay(t, 6); // the next Monday: last week's missed days are closed
+  await seat(t, 0);
+  assert.doesNotMatch(text(t.d), /Missed a day this week\?/);
+});

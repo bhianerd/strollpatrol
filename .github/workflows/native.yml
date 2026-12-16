@@ -1,0 +1,45 @@
+# Builds the iMessage app for the simulator when native code changes. Unsigned, no simulator boots.
+# macOS minutes count 10x against the free plan, so this only runs when native/ or this file changes.
+name: Native build
+
+on:
+  pull_request:
+    paths: ["native/**", ".github/workflows/native.yml"]
+  push:
+    branches: [main]
+    paths: ["native/**", ".github/workflows/native.yml"]
+
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: iMessage app builds
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - name: Tester log logic
+        run: cd native && swiftc -o /tmp/sp-tester-log-test Shared/TesterLog.swift Shared/TesterLogKey.swift Tests/TesterLog/main.swift && /tmp/sp-tester-log-test
+      - name: Generate the Xcode project
+        run: cd native && xcodegen generate
+      - name: Build for the simulator
+        run: |
+          cd native
+          for scheme in StrollPatrol TrailPlayground; do
+            xcodebuild -project StrollPatrol.xcodeproj -scheme "$scheme" -configuration Debug \
+              -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
+            test "${PIPESTATUS[0]}" = 0
+          done
+      - name: The shipped app is iMessage-only, and both game bundles carry the page
+        run: |
+          APP=$(find ~/Library/Developer/Xcode/DerivedData -path '*Debug-iphonesimulator/StrollPatrol.app' -maxdepth 5 | head -1)
+          PLAY=$(find ~/Library/Developer/Xcode/DerivedData -path '*Debug-iphonesimulator/TrailPlayground.app' -maxdepth 5 | head -1)
+          test "$(/usr/libexec/PlistBuddy -c 'Print :LSApplicationLaunchProhibited' "$APP/Info.plist")" = true
+          test ! -e "$APP/Web" && test ! -e "$APP/PlugIns/TrailPlayground.app"
+          test -f "$APP/PlugIns/StrollPatrolMessages.appex/Web/art/postcard-maple-hollow.png"
+          test -f "$APP/PlugIns/StrollPatrolMessages.appex/Web/core/game.js"
+          test -f "$PLAY/Web/index.html" && test -f "$PLAY/Web/core/game.js" && test -f "$PLAY/Web/art/cat8-8.png"
+          echo "Shipped app: Messages stub + extension. Trail Playground is its own test app."

@@ -1,0 +1,542 @@
+// The game's screens inside iMessage. The native extension loads this page from the app bundle and
+// talks to it through a small bridge:
+//   native -> page: SP_APP.load({ token, saved, me, today, mode, playground })
+//                   SP_APP.setMode("compact" | "expanded")
+//   page -> native: { type: "send", token, bubble: { key, image, caption, sub, summary } }
+//                   { type: "save", token }      this phone's full copy for this chat (its passport)
+//                   { type: "expand" }           ask Messages for the tall sheet
+//                   { type: "photo" }            open the photo picker; the photo goes in the chat as itself
+//                   { type: "text", text }       put a line in the compose field for the person to send
+//   voice stamps (their own bridge, "voice", in both the iMessage app and the playground):
+//   page -> native: { type: "record", max }        start recording (asks for the mic the first time)
+//                   { type: "stop" }               stop recording, or stop playing
+//                   { type: "preview" }            play back the take that isn't saved yet
+//                   { type: "save", id, key }      encrypt the take with key and keep it as stamp id
+//                   { type: "play", id, key }      fetch, decrypt and play stamp id
+//                   { type: "forget", id }         delete a stamp this phone saved (a redo replaced it)
+//   native -> page: SP_APP.voice({ kind, ... })    kind: recording { secs } | recorded { secs } | short |
+//                   denied | saved { id, secs } | noicloud | failed | playing { id } | ended { id } | missing { id }
+//   tester log (its own bridge, "tester", in the iMessage app only; see native/Shared/TesterLog.swift):
+//   native -> page: SP_APP.tester({ ask, name })   ask: show the one-time "Ranger sign-in" card first
+//   page -> native: { name }                       the first name typed, or null for Skip
+// Everything friends typed is shown with textContent, never as HTML.
+(function (root) {
+  const C = root.SP_CONTENT, G = root.SP_GAME, K = root.SP_CODEC;
+  const ART = "art/";
+
+  // ---------- bridge ----------
+  function post(msg) {
+    const wk = root.webkit && root.webkit.messageHandlers && root.webkit.messageHandlers.sp;
+    if (wk) wk.postMessage(msg);
+    else if (typeof root.SP_HOST === "function") root.SP_HOST(msg);
+  }
+
+  // Voice stamps have their own bridge. Without one (a plain browser, the tests) the playground's
+  // stand-in answers through SP_HOST.
+  function voicePost(msg) {
+    const wk = root.webkit && root.webkit.messageHandlers && root.webkit.messageHandlers.voice;
+    if (wk) wk.postMessage(msg);
+    else if (typeof root.SP_HOST === "function") root.SP_HOST(Object.assign({}, msg, { type: "voice." + msg.type }));
+  }
+
+  // The tester log's answer. Without the native bridge (a plain browser, the tests) it goes to SP_HOST.
+  function testerPost(msg) {
+    const wk = root.webkit && root.webkit.messageHandlers && root.webkit.messageHandlers.tester;
+    if (wk) wk.postMessage(msg);
+    else if (typeof root.SP_HOST === "function") root.SP_HOST(Object.assign({ type: "tester" }, msg));
+  }
+
+  // ---------- tiny DOM helper ----------
+  function h(tag, props, ...kids) {
+    const el = root.document.createElement(tag);
+    Object.entries(props || {}).forEach(([k, v]) => {
+      if (v == null || v === false) return;
+      if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+      else if (k === "class") el.className = v;
+      else if (k in el && k !== "list") el[k] = v;
+      else el.setAttribute(k, v);
+    });
+    kids.flat(Infinity).forEach((c) => { if (c != null && c !== false) el.append(c.nodeType ? c : String(c)); });
+    return el;
+  }
+  const img = (file, cls, alt) => h("img", { src: ART + file, class: cls, alt: alt || "" });
+  const catArt = (st, pid) => { const e = st.p[pid]; const c = e && C.CATS.find((x) => x.id === e.c); return c ? c.art : "capy-plain.png"; };
+
+  // "Sam", "Sam and Lee", "Sam, Lee and Kit". Never a count of who's missing.
+  function joinNames(list) {
+    if (list.length <= 1) return list.join("");
+    return list.slice(0, -1).join(", ") + " and " + list[list.length - 1];
+  }
+  const namesOf = (st, ids) => ids.map((p) => G.nameOf(st, p));
+  const verb = (ids, one, many) => (ids.length === 1 ? one : many);
+
+  // ---------- state ----------
+  const S = { st: null, me: null, today: null, mode: "expanded", playground: false, draft: {}, sent: null,
+    mic: { state: "idle" }, playing: null, queue: [], askTester: false, testerName: "" };
+  const beatNow = () => G.beatOn(S.st.k, S.today);
+  const mine = () => (S.st && S.st.p[S.me]) || null;
+  const inCrew = () => { const e = mine(); return !!(e && e.c); };
+  const mineWeek = (week) => ((mine() || {}).w || {})[week] || {};
+
+  // Catch-up: a step of this week whose day has passed and that you haven't done stays open until the
+  // week's postcard (Sunday), so forgetting Thursday doesn't lock you out of it.
+  const CATCH = [["trail", "Mon to Wed check-in", "t", 4], ["bounty", "Thursday bounty", "b", 3], ["fork", "Friday vote", "f", 2], ["campfire", "Saturday campfire", "a", 1]];
+  function missed() {
+    if (!S.st || !inCrew()) return [];
+    const { week, beat } = beatNow();
+    if (beat === "trailhead") return [];
+    const sunday = G.addDays(G.firstSunday(S.st.k), 7 * (week - 1));
+    const my = mineWeek(week);
+    // c[3]: days before Sunday of that step's last day (Wednesday for the check-in).
+    return CATCH.filter((c) => { const last = G.addDays(sunday, -c[3]); return last < S.today && last > S.st.k && (my[c[2]] == null || my[c[2]] === ""); })
+      .map(([beat, label]) => ({ beat, label }));
+  }
+  const catching = () => (S.draft.catch && (missed().some((m) => m.beat === S.draft.catch) || S.sent === S.draft.catch) ? S.draft.catch : null);
+  function catchUp() {
+    const list = missed();
+    if (!list.length) return null;
+    return h("div", { class: "card catch" }, h("b", {}, "Missed a day this week?"),
+      h("p", { class: "sub", style: "margin:4px 0 6px" }, "There's still time before Sunday's postcard."),
+      ...list.map((m) => h("button", { class: "ghost", onclick: () => { S.draft = { catch: m.beat }; S.sent = null; render(); root.scrollTo && root.scrollTo(0, 0); } }, m.label)));
+  }
+
+  async function load(opts) {
+    S.me = opts.me; S.today = opts.today; S.mode = opts.mode || "expanded"; S.playground = !!opts.playground;
+    S.draft = {}; S.sent = null;
+    if (S.mic.state === "recording" || S.playing) voicePost({ type: "stop" });
+    S.mic = { state: "idle" }; S.playing = null; S.queue = [];
+    const fromBubble = await K.decode(opts.token);
+    const fromPhone = await K.decode(opts.saved);
+    S.st = fromBubble && fromPhone && fromBubble.c === fromPhone.c ? G.merge(fromPhone, fromBubble) : (fromBubble || fromPhone);
+    render();
+    return view();
+  }
+  function setMode(mode) { S.mode = mode; render(); }
+
+  async function send(next, beat, extra) {
+    const week = G.beatOn(next.k, S.today).week;
+    S.st = next;
+    const full = await K.encode(next);
+    let token;
+    try { token = await K.encodeForLink(next, week, G); } catch (e) { toast("That's too much to fit in one message. Try shortening it."); return; }
+    post({ type: "save", token: full });
+    post({ type: "send", token, bubble: bubbleFor(next, week, beat, extra) });
+    const c = S.draft.catch; S.sent = beat; S.draft = c ? { catch: c } : {}; // a catch-up stays open to show it went in
+    render();
+  }
+
+  // What the bubble in the chat shows for each beat.
+  const BEAT_ART = { trailhead: "capy-plain.png", trail: "capy-postcard-svg.png", bounty: "react-cat-tux-happy.png", fork: "capy-lantern-svg.png", campfire: "react-capy-plain-sleep.png" };
+  function bubbleFor(st, week, beat, extra) {
+    const key = `${st.c}.${week}.${beat}`;
+    const ids = (k) => G.who(st, week, k);
+    let caption, sub, image = BEAT_ART[beat];
+    if (beat === "trailhead") { const c = G.crew(st); caption = "Stroll Patrol"; sub = `${joinNames(namesOf(st, c))} ${verb(c, "is", "are")} on the trail`; }
+    else if (beat === "trail") { const d = ids("t"); caption = "On the trail"; sub = `${joinNames(namesOf(st, d))} checked in`; }
+    else if (beat === "bounty") { const d = ids("b"); caption = C.BOUNTY.title; sub = `${joinNames(namesOf(st, d))} found something`; }
+    else if (beat === "fork") {
+      const r = G.forkResult(st, week); const pl = r.places.map((id) => C.PLACES.find((p) => p.id === id).name);
+      caption = `${pl[0]} or ${pl[1]}?`; sub = `${joinNames(namesOf(st, ids("f")))} picked a way`;
+    } else if (beat === "campfire") { const d = ids("a"); caption = "Campfire"; sub = `${joinNames(namesOf(st, d))} sat by the fire`; }
+    let cats;
+    if (beat === "postcard") { const pc = G.postcard(st, week); image = pc.place.art; caption = `Postcard from ${pc.place.name}`; sub = `Week ${week}`; cats = crewCats(st); }
+    if (extra && extra.caption) caption = extra.caption;
+    const b = { key, image, caption, sub, summary: caption };
+    if (cats) b.cats = cats;
+    return b;
+  }
+
+  // ---------- which screen ----------
+  function view() {
+    if (!S.st) return "start";
+    if (!inCrew()) return Object.keys(S.st.p).length >= G.MAX_CREW ? "full" : "join";
+    return catching() || beatNow().beat;
+  }
+
+  // ---------- screens ----------
+  function render() {
+    const app = root.document.getElementById("app");
+    root.document.body.classList.toggle("compact", S.mode === "compact");
+    app.replaceChildren(S.mode === "compact" ? peek() : screen());
+  }
+  const SCREENS = { start: () => pickCat(true), join: () => pickCat(false), full: fullScreen, trailhead, trail, bounty, fork, campfire, postcard };
+  // Screens that carry the trail mic underneath: every day of the trail once you're in the crew.
+  const MIC_ON = ["trailhead", "trail", "bounty", "fork", "campfire", "postcard"];
+  function screen() {
+    if (S.askTester) return testerCard();
+    const v = view(); const el = SCREENS[v]();
+    if (catching()) {
+      el.prepend(h("button", { class: "ghost back", onclick: () => { S.draft = {}; S.sent = null; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"));
+      return el;
+    }
+    const cu = catchUp(); if (cu) el.insertBefore(cu, el.querySelector(":scope > .sendbar"));
+    if (MIC_ON.includes(v)) { const m = trailMic(v); if (m) el.insertBefore(m, el.querySelector(":scope > .sendbar")); } // Send stays last
+    return el;
+  }
+
+  function peek() {
+    if (S.askTester) return h("div", { class: "peek" }, img("capy-lantern-svg.png", "", ""),
+      h("div", { style: "flex:1" }, h("b", {}, "Ranger sign-in"), h("span", {}, "One quick thing before the trail")),
+      h("button", { class: "primary", style: "width:auto;padding:10px 16px;margin:0", onclick: () => post({ type: "expand" }) }, "Open"));
+    const v = view();
+    const T = { start: ["Start a Stroll Patrol", "A week-long trail for your friends"], join: ["Join the trail", "Pick your cat"], full: ["This trail is full", "Four is the most"],
+      trailhead: ["Trailhead", "The trail opens tomorrow"], trail: ["On the trail", "One quick question"], bounty: ["Thursday bounty", "What's in front of you?"],
+      fork: ["Friday fork", "Pick where the postcard happens"], campfire: ["Campfire", "One question, if you want"], postcard: ["Sunday postcard", "This week, all together"] }[v];
+    return h("div", { class: "peek" }, img(v === "postcard" ? G.postcard(S.st, beatNow().week).place.art : BEAT_ART[v] || "capy-plain.png", "", ""),
+      h("div", { style: "flex:1" }, h("b", {}, T[0]), h("span", {}, T[1])),
+      h("button", { class: "primary", style: "width:auto;padding:10px 16px;margin:0", onclick: () => post({ type: "expand" }) }, "Open"));
+  }
+
+  // ---------- tester log: the one-time name question ----------
+  // Test builds only (TestFlight). Public-link testers show as Anonymous, so the ranger asks for a first name
+  // once. What gets sent is said on the card itself.
+  function testerCard() {
+    const d = S.draft;
+    const field = h("input", { type: "text", maxLength: 40, value: d.tester || "", placeholder: "First name", autocomplete: "given-name",
+      oninput: (e) => { d.tester = e.target.value; btn.disabled = !e.target.value.trim(); } });
+    const answer = (name) => { S.askTester = false; S.testerName = name || ""; d.tester = undefined; testerPost({ name: name || null }); render(); };
+    const btn = h("button", { class: "primary", disabled: !(d.tester || "").trim(), onclick: () => answer(field.value.trim().slice(0, 40)) }, "Sign the trail log");
+    return h("section", { class: "tester" },
+      hero("capy-lantern-svg.png", "Ranger sign-in", "Welcome to the test trail! What's your first name?", "Test build", ""),
+      h("label", { class: "fld" }, "First name", field),
+      btn,
+      h("button", { class: "ghost", onclick: () => answer(null) }, "Skip"),
+      h("p", { class: "fine" }, "Each time you open Stroll Patrol, this test build notes your first name, the app's build, your phone model and iOS version, so whoever runs the test knows which build you're on. Nothing from your chats or answers."));
+  }
+  // What the native side says: ask the question, and the name if one was given.
+  function tester(ev) {
+    S.askTester = !!(ev && ev.ask);
+    if (ev && typeof ev.name === "string") S.testerName = ev.name.slice(0, 40);
+    render();
+  }
+
+  // The postcard scenes leave the ground open; the crew's own cats are drawn on top, so every
+  // crew sees itself at the place. Same layout as Card.image on the native side.
+  const crewCats = (st) => G.crew(st).map((pid) => catArt(st, pid));
+  function scene(p) {
+    return h("div", { class: "scene" }, img(p.art, "front", p.name),
+      h("div", { class: "crewcats" }, crewCats(S.st).map((a) => img(a, "", ""))));
+  }
+
+  function faces(ids, label) {
+    if (!ids.length) return null;
+    return h("div", { class: "faces" }, ids.map((p) => img(catArt(S.st, p), "", G.nameOf(S.st, p))), h("span", {}, label || joinNames(namesOf(S.st, ids))));
+  }
+  function hero(art, title, sub, tagText, tagCls) {
+    return h("div", { class: "hero" }, img(art), h("div", {}, tagText ? h("span", { class: "tag " + (tagCls || "") }, tagText) : null, h("h2", {}, title), sub ? h("p", { class: "sub" }, sub) : null));
+  }
+  function counted(el, limit) {
+    const c = h("div", { class: "count" }, `${el.value.length}/${limit}`);
+    el.addEventListener("input", () => { c.textContent = `${el.value.length}/${limit}`; });
+    return c;
+  }
+  const weekTag = (week) => (G.isRevealWeek(week) ? ["Week " + week + " · reveal", "d4"] : ["Week " + week, ""]);
+
+  // Start a crew (no bubble yet) or join one: pick a cat and a name, then the trailhead guess.
+  function pickCat(starting) {
+    const d = S.draft;
+    if (d.step === "guess") return guessScreen(starting);
+    if (d.name == null && S.testerName) d.name = S.testerName.slice(0, C.NAME_LIMIT); // the ranger sign-in's name, still editable
+    const free = S.st ? G.freeCats(S.st, S.me) : C.CATS.map((c) => c.id);
+    const name = h("input", { type: "text", maxLength: C.NAME_LIMIT, value: d.name || "", placeholder: "What friends call you", oninput: (e) => { d.name = e.target.value; } });
+    const grid = h("div", { class: "catgrid" }, C.CATS.map((c) => h("button", {
+      class: d.cat === c.id ? "sel" : "", disabled: !free.includes(c.id), "aria-label": c.name,
+      onclick: () => { d.cat = c.id; render(); },
+    }, img(c.art, "", c.name))));
+    const others = S.st ? G.crew(S.st) : [];
+    return h("section", {},
+      hero("capy-plain.png", starting ? "Start a trail" : "Join the trail", starting ? "A small game for your group chat, one beat a day. Pick your cat." : "Pick a cat that's still free."),
+      others.length ? faces(others, `${joinNames(namesOf(S.st, others))} ${verb(others, "is", "are")} already here`) : null,
+      grid,
+      h("label", { class: "fld" }, "Your name", name),
+      h("button", { class: "primary", disabled: !d.cat, onclick: () => { d.step = "guess"; render(); } }, "Next"));
+  }
+
+  function guessScreen(starting) {
+    const d = S.draft;
+    const label = () => (ta.value.trim() ? "Seal it and send" : "Send");
+    const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, value: d.guess || "", placeholder: "Something you think will happen", oninput: (e) => { d.guess = e.target.value; sendBtn.textContent = label(); } });
+    const chips = h("div", { class: "chips" }, C.TRAILHEAD.chips.map((t) => h("button", { onclick: () => { d.guess = t; ta.value = t; sendBtn.textContent = label(); } }, t)));
+    const go = async (guess) => {
+      let st;
+      if (starting) {
+        const crewId = G.hash(S.me + S.today + Math.random()).toString(36);
+        st = G.newCrew({ crewId, today: S.today, host: S.me, cat: d.cat, name: d.name });
+      } else st = G.join(S.st, S.me, { cat: d.cat, name: d.name });
+      if (guess) st = G.seal(st, S.me, guess);
+      await send(st, "trailhead");
+    };
+    const sendBtn = h("button", { class: "primary", onclick: () => go(ta.value.trim()) }, label());
+    return h("section", {},
+      hero("capy-plain.png", "Trailhead", C.TRAILHEAD.q),
+      chips, ta, counted(ta, C.TRAILHEAD.limit),
+      sendBtn,
+      h("button", { class: "ghost", onclick: () => go("") }, "Skip the guess for now"),
+      h("p", { class: "fine" }, "Nobody sees guesses until week 4."));
+  }
+
+  function fullScreen() {
+    return h("section", {}, hero("capy-plain.png", "This trail is full", "Four friends is the most a trail can hold. You can start your own from the app drawer."),
+      faces(G.crew(S.st)));
+  }
+
+  // A small "seal your guess" card for anyone who skipped it, until the reveal.
+  function sealLater() {
+    const e = mine(); const { week } = beatNow();
+    if (!e || e.th || week >= 4) return null;
+    const d = S.draft;
+    if (!d.sealOpen) return h("button", { class: "ghost", onclick: () => { d.sealOpen = true; render(); } }, "You skipped your trailhead guess. Seal one now");
+    const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, placeholder: "Something you think will happen" });
+    return h("div", { class: "card" }, h("p", { class: "sub" }, C.TRAILHEAD.q), ta,
+      h("button", { class: "primary", onclick: () => { if (ta.value.trim()) send(G.seal(S.st, S.me, ta.value), beatNow().beat === "trailhead" ? "trailhead" : "trail", { caption: "A guess got sealed" }); } }, "Seal it"));
+  }
+
+  function trailhead() {
+    const c = G.crew(S.st);
+    return h("section", {},
+      hero("capy-plain.png", "You're at the trailhead", "The trail opens tomorrow. One small thing a day, about a minute each.", "Week 1"),
+      faces(c, `${joinNames(namesOf(S.st, c))} ${verb(c, "is", "are")} on the trail`),
+      c.length < G.MAX_CREW ? h("button", { class: "ghost", onclick: () => post({ type: "text", text: "Join my Stroll Patrol trail! Tap the bubble above to pick a cat." }) }, "Invite the chat to join") : null,
+      sent("trailhead", "Sent. Friends join by tapping the bubble."),
+      sealLater(),
+      h("div", { class: "card" }, h("b", {}, "The week"), h("p", { class: "sub", style: "margin:6px 0 0" }, "Mon to Wed: one light question. Thu: a photo bounty. Fri: pick where we go. Sat: campfire. Sun: the postcard.")));
+  }
+
+  function sent(beat, text) { return S.sent === beat ? h("div", { class: "done" }, text) : null; }
+
+  function trail() {
+    const { week } = beatNow(); const [tag, cls] = weekTag(week);
+    const q = C.TRAIL_QS[(week - 1) % C.TRAIL_QS.length];
+    const done = G.who(S.st, week, "t");
+    const mineT = mineWeek(week).t;
+    const inp = h("input", { type: "text", maxLength: 60, value: S.draft.t || "", placeholder: "A word or a line", oninput: (e) => { S.draft.t = e.target.value; } });
+    return h("section", {},
+      hero("capy-postcard-svg.png", "On the trail", q, tag, cls),
+      h("div", {}, done.map((p) => h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, p) + ": "), (S.st.p[p].w || {})[week].t))),
+      mineT ? sent("trail", "Sent to the chat.") || h("div", { class: "done" }, "You're checked in for this week.")
+        : h("div", {}, h("label", { class: "fld" }, "Your answer", inp),
+          h("button", { class: "primary", onclick: () => { if (inp.value.trim()) send(G.trailWord(S.st, S.me, week, inp.value), "trail"); } }, "Check in")),
+      sealLater());
+  }
+
+  function bounty() {
+    const { week } = beatNow(); const [tag, cls] = weekTag(week);
+    const done = G.who(S.st, week, "b"); const my = mineWeek(week).b;
+    const d = S.draft;
+    const word = h("input", { type: "text", maxLength: C.BOUNTY.limit, value: d.b || "", placeholder: "One word for your week", oninput: (e) => { d.b = e.target.value; } });
+    return h("section", {},
+      hero("react-cat-tux-happy.png", C.BOUNTY.title, C.BOUNTY.ask, tag, cls),
+      faces(done, `${joinNames(namesOf(S.st, done))} found something`),
+      h("div", {}, done.map((p) => h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, p) + ": "), (S.st.p[p].w || {})[week].b))),
+      my ? sent("bounty", "Sent. Your photo goes in the chat as its own message.") || h("div", { class: "done" }, "Your bounty is in.")
+        : h("div", {},
+          h("button", { class: "photo" + (d.photo ? " got" : ""), onclick: () => { d.photo = true; post({ type: "photo" }); render(); } }, d.photo ? "Photo added to the chat ✓" : "📷 Add a photo"),
+          h("label", { class: "fld" }, "Your word", word),
+          h("button", { class: "primary", onclick: () => send(G.bounty(S.st, S.me, week, word.value), "bounty") }, "Send"),
+          h("p", { class: "fine" }, "No photo? A word is plenty.")));
+  }
+
+  function fork() {
+    const { week } = beatNow(); const [tag, cls] = weekTag(week);
+    const r = G.forkResult(S.st, week); const my = mineWeek(week);
+    const pl = r.places.map((id) => C.PLACES.find((p) => p.id === id));
+    const votes = h("div", { class: "vote" }, pl.map((p, i) => h("button", {
+      class: my.f === i ? "sel" : "", "aria-label": p.name,
+      onclick: () => send(G.vote(S.st, S.me, week, i), "fork"),
+    }, img(p.art), h("b", {}, p.name), h("span", {}, "via " + p.path), h("div", { class: "vf" }, r.faces[i].map((pid) => img(catArt(S.st, pid), "", G.nameOf(S.st, pid)))))));
+    const ups = G.who(S.st, week, "u");
+    const up = h("input", { type: "text", maxLength: C.FORK.limit, placeholder: "Optional", value: S.draft.u || "", oninput: (e) => { S.draft.u = e.target.value; } });
+    return h("section", {},
+      hero("capy-lantern-svg.png", C.FORK.title, C.FORK.q, tag, cls),
+      votes,
+      my.f == null ? h("p", { class: "fine" }, "A tie gets settled by a coin the whole crew shares.") : null,
+      h("div", {}, ups.map((p) => h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, p) + ": "), (S.st.p[p].w || {})[week].u))),
+      my.f != null && !my.u ? h("div", { class: "card" }, h("p", { class: "sub" }, C.FORK.uphill), up,
+        h("button", { class: "primary", onclick: () => { if (up.value.trim()) send(G.uphill(S.st, S.me, week, up.value), "fork"); } }, "Add it")) : null,
+      sent("fork", "Your pick is in the chat."));
+  }
+
+  function campfire() {
+    const { week } = beatNow(); const [tag, cls] = weekTag(week);
+    const qs = C.CAMPFIRE[(week - 1) % C.CAMPFIRE.length];
+    const my = mineWeek(week); const d = S.draft;
+    if (d.q == null) d.q = 0;
+    const done = G.who(S.st, week, "a");
+    if (my.a) {
+      return h("section", {}, hero("react-capy-plain-sleep.png", "Campfire", "Your answer is by the fire. Sunday's postcard opens tomorrow.", tag, cls),
+        faces(done, `${joinNames(namesOf(S.st, done))} sat by the fire`), sent("campfire", "Sent."),
+        h("div", { class: "card" }, h("p", { class: "sub" }, qs[my.q]), h("p", { class: "quote" }, my.a), h("p", { class: "fine" }, my.ok ? "This goes on Sunday's postcard." : "Just for you. It stays off the postcard.")));
+    }
+    const ta = h("textarea", { maxLength: C.CAMPFIRE_LIMIT, value: d.a || "", placeholder: "Take your time", oninput: (e) => { d.a = e.target.value; } });
+    const ok = h("input", { type: "checkbox", checked: d.ok !== false, onchange: (e) => { d.ok = e.target.checked; } });
+    return h("section", {},
+      hero("react-capy-plain-sleep.png", "Campfire", "Pick one. Answer as much or as little as you like.", tag, cls),
+      faces(done, `${joinNames(namesOf(S.st, done))} sat by the fire`),
+      h("div", { class: "chips col" }, qs.map((q, i) => h("button", { class: d.q === i ? "sel" : "", onclick: () => { d.q = i; render(); } }, q))),
+      ta, counted(ta, C.CAMPFIRE_LIMIT),
+      h("label", { class: "opt" }, ok, h("span", {}, "OK to put this on Sunday's postcard")),
+      h("button", { class: "primary", onclick: () => { if (ta.value.trim()) send(G.campfire(S.st, S.me, week, { q: d.q, text: ta.value, ok: ok.checked }), "campfire"); } }, "Add to the fire"),
+      h("p", { class: "fine" }, "Not tonight? That's fine. Nobody sees who sat out."));
+  }
+
+  function postcard() {
+    const { week } = beatNow(); const pc = G.postcard(S.st, week); const [tag, cls] = weekTag(week);
+    const r = G.forkResult(S.st, week); const p = pc.place;
+    const rows = [];
+    rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week at " + p.name), h("p", {}, r.votes[0] + r.votes[1] ? `Picked on Friday by ${joinNames(namesOf(S.st, r.faces[r.win]))}${r.tie ? ", after a coin toss" : ""}.` : "The trail picked this one.")));
+    if (pc.words.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Thursday words"), h("p", {}, pc.words.map((w) => `${G.nameOf(S.st, w.pid)}: ${w.word}`).join(" · "))));
+    pc.lines.forEach((l) => rows.push(h("div", { class: "pbrow" }, h("b", {}, l.name), h("p", { class: "fine", style: "text-align:left" }, l.q), h("p", { class: "quote" }, l.text))));
+    if (pc.reveal) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Trailhead guesses, unsealed"), pc.reveal.length ? pc.reveal.map((g) => h("p", {}, `${g.name}: ${g.guess}`)) : h("p", {}, "Nobody sealed a guess this time.")));
+    if (pc.voices.length) rows.push(voiceRow(pc.voices));
+    if (pc.stamped.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Stamped by"), faces(pc.stamped)));
+    return h("section", { class: "pc" },
+      h("span", { class: "tag " + cls }, tag), h("h2", {}, "Postcard from " + p.name),
+      scene(p),
+      h("div", { class: "pback" }, rows),
+      pc.reveal ? h("div", { class: "card" }, h("b", {}, "A month on the trail."), h("p", { class: "sub", style: "margin:6px 0" }, "Up for a real call or a meetup this month?"),
+        h("button", { class: "ghost", onclick: () => post({ type: "text", text: "A month of Stroll Patrol! Who's up for a call this week?" }) }, "Suggest a call in the chat")) : null,
+      h("p", { class: "fine" }, "A new trail opens Monday."),
+      // Send stays on screen however long the back of the postcard gets (week 4 has the reveal too):
+      // a bar that sticks to the bottom of the sheet until you scroll down to where it sits.
+      h("div", { class: "sendbar" },
+        sent("postcard", "Postcard sent.") || h("button", { class: "primary", onclick: () => send(S.st, "postcard") }, "Send the postcard to the chat")));
+  }
+
+  // ---------- voice stamps ----------
+  const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const DAYNAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+  const clock = (secs) => "0:" + String(Math.max(0, Math.round(secs || 0))).padStart(2, "0");
+  // 16 or 32 random bytes as base64url: a stamp's record id, or a player's voice key.
+  function randomId(bytes) {
+    const a = new Uint8Array(bytes); root.crypto.getRandomValues(a);
+    let s = ""; a.forEach((b) => { s += String.fromCharCode(b); });
+    return root.btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  // The trail mic: under every day's card. Record up to VOICE_MAX seconds, hear it back, save it for
+  // Sunday. Others' stamps stay sealed until the postcard; the card only shows faces of who left one.
+  function trailMic(v) {
+    const { week } = beatNow();
+    const today = G.dayNo(S.st.k, S.today);
+    const all = G.voices(S.st, week);
+    const mineToday = all.find((x) => x.pid === S.me && x.day === today);
+    const others = [...new Set(all.map((x) => x.pid))];
+    const m = S.mic;
+    const kids = [h("div", { class: "michead" }, h("b", {}, "🎙 Trail mic"),
+      h("span", {}, v === "postcard" ? "Add one for this postcard" : "Say hi to the crew. It plays on Sunday's postcard."))];
+    if (others.length && v !== "postcard") kids.push(faces(others, `${joinNames(namesOf(S.st, others))} left ${verb(others, "a stamp", "stamps")} for Sunday`));
+
+    if (m.state === "recording") {
+      kids.push(h("button", { class: "recbig rec", onclick: () => voicePost({ type: "stop" }) }, `■ Stop · ${clock(m.secs)} / ${clock(G.VOICE_MAX)}`));
+    } else if (m.state === "recorded" || m.state === "saving") {
+      const busy = m.state === "saving";
+      kids.push(h("button", { class: "recbig done", disabled: busy, onclick: () => playMine() }, S.playing === "take" ? "■ Playing your stamp" : `▶ Your stamp · ${clock(m.secs)}`),
+        h("button", { class: "primary", disabled: busy, onclick: () => saveStamp() }, busy ? "Saving…" : "Save for Sunday"),
+        h("button", { class: "ghost", disabled: busy, onclick: () => { S.mic = { state: "idle" }; startRecording(); } }, "Record it again"));
+    } else if (mineToday && m.state !== "redo") {
+      const playing = S.playing === mineToday.id;
+      kids.push(h("button", { class: "recbig done", onclick: () => (playing ? stopPlaying() : play([mineToday])) }, playing ? "■ Playing your stamp" : `▶ Your stamp · ${clock(mineToday.secs)} · ${DAYNAMES[mineToday.weekday]}`),
+        S.mic.state === "saved" ? h("div", { class: "done" }, "Saved for Sunday. Nobody hears it until the postcard.") : null,
+        h("button", { class: "ghost", onclick: () => { S.mic = { state: "redo" }; render(); } }, "Record a new one for today"));
+    } else {
+      kids.push(h("button", { class: "recbig", disabled: m.state === "starting", onclick: () => startRecording() }, "🎙 Record a voice stamp"),
+        h("p", { class: "fine" }, `Up to ${G.VOICE_MAX} seconds. One a day, if you feel like it.`));
+    }
+    const note = { denied: "Stroll Patrol can't use the microphone. You can turn it on in Settings, under Privacy & Security, then Microphone.",
+      short: "That was too short to keep. Try holding on for a second or two.",
+      noicloud: "Voice stamps are kept in iCloud. Sign in to iCloud in Settings on this phone to leave one.",
+      failed: "That stamp didn't save. Check your connection and try again.",
+      unavailable: "Voice stamps aren't available here." }[m.note];
+    if (note) kids.push(h("p", { class: "micnote" }, note));
+    return h("div", { class: "card mic" }, kids);
+  }
+
+  function startRecording() {
+    stopPlaying();
+    S.mic = { state: "starting" };
+    voicePost({ type: "record", max: G.VOICE_MAX });
+  }
+  function playMine() {
+    if (S.playing === "take") return stopPlaying();
+    S.playing = "take"; S.queue = []; voicePost({ type: "preview" }); render();
+  }
+  function saveStamp() {
+    const { week } = beatNow();
+    const day = G.dayNo(S.st.k, S.today);
+    const old = G.voices(S.st, week).find((x) => x.pid === S.me && x.day === day);
+    S.mic = Object.assign({}, S.mic, { state: "saving", id: randomId(12), key: G.voiceKey(S.st, S.me) || randomId(32), day, week, old: old && old.id });
+    stopPlaying();
+    voicePost({ type: "save", id: S.mic.id, key: S.mic.key });
+    render();
+  }
+  function play(list) {
+    if (!list.length) return;
+    const [first, ...rest] = list;
+    S.playing = first.id; S.queue = rest;
+    voicePost({ type: "play", id: first.id, key: first.key });
+    render();
+  }
+  function stopPlaying() {
+    if (!S.playing) return;
+    S.playing = null; S.queue = [];
+    voicePost({ type: "stop" });
+    render();
+  }
+
+  // The postcard's voice row: each stamp with who and which day, and Play all.
+  function voiceRow(list) {
+    return h("div", { class: "pbrow" }, h("b", {}, "Voice stamps"),
+      h("div", { class: "stamps" }, list.map((x) => {
+        const on = S.playing === x.id;
+        return h("button", { class: "vs" + (on ? " on" : ""), "aria-label": `Play ${x.name}'s stamp`, onclick: () => (on ? stopPlaying() : play([x])) },
+          img(catArt(S.st, x.pid), "", ""), `${on ? "■" : "▶"} ${x.name} · ${clock(x.secs)} · ${WEEKDAYS[x.weekday]}`);
+      })),
+      list.length > 1 ? h("button", { class: "ghost", onclick: () => (S.playing ? stopPlaying() : play(list)) }, S.playing ? "Stop" : `Play all ${list.length}`) : null);
+  }
+
+  // What the native side says about the mic and the player.
+  async function voice(ev) {
+    const m = S.mic;
+    switch (ev && ev.kind) {
+      case "recording": S.mic = { state: "recording", secs: ev.secs || 0 }; break;
+      case "recorded": S.mic = { state: "recorded", secs: ev.secs }; break;
+      case "short": S.mic = { state: "idle", note: "short" }; break;
+      case "denied": S.mic = { state: "idle", note: "denied" }; break;
+      case "unavailable": S.mic = { state: "idle", note: "unavailable" }; break;
+      case "noicloud": S.mic = Object.assign({}, m, { state: m.state === "saving" ? "recorded" : "idle", note: "noicloud" }); break;
+      case "failed":
+        if (m.state === "saving" || m.state === "recording" || m.state === "starting") S.mic = Object.assign({}, m, { state: m.state === "saving" ? "recorded" : "idle", note: "failed" });
+        else if (ev.id && S.playing === ev.id) { S.playing = null; S.queue = []; toast("That stamp wouldn't play. Try again in a bit."); }
+        break;
+      case "saved": {
+        if (m.state !== "saving" || ev.id !== m.id) return;
+        const next = G.voice(S.st, S.me, m.week, m.day, { id: m.id, secs: ev.secs || m.secs, key: m.key });
+        if (m.old && m.old !== m.id) voicePost({ type: "forget", id: m.old });
+        S.mic = { state: "saved" };
+        const beat = beatNow().beat;
+        await send(next, beat, beat === "postcard" ? null : { caption: "🎙 A voice stamp for Sunday" });
+        S.mic = { state: "saved" }; S.sent = null;
+        break;
+      }
+      case "playing": if (ev.id && ev.id !== "take") S.playing = ev.id; break;
+      case "ended":
+      case "missing":
+        if (ev.kind === "missing") toast("That stamp has expired.");
+        if (S.queue.length) { play(S.queue); return; }
+        S.playing = null; break;
+      default: return;
+    }
+    render();
+  }
+
+  // ---------- toast ----------
+  let toastT;
+  function toast(text) {
+    const t = root.document.getElementById("toast"); if (!t) return;
+    t.textContent = text; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600);
+  }
+
+  const api = { load, setMode, view, joinNames, bubbleFor, voice, tester, _state: S };
+  root.SP_APP = api;
+  if (typeof module === "object" && module.exports) module.exports = api;
+})(typeof window !== "undefined" ? window : globalThis);

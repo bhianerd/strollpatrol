@@ -1,0 +1,34 @@
+{
+  "cli": {
+    "version": ">= 16.0.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "production": {
+      "distribution": "store",
+      "ios": {
+        "image": "latest",
+        "resourceClass": "medium"
+      }
+    },
+    "simulator": {
+      "distribution": "internal",
+      "ios": {
+        "simulator": true,
+        "image": "latest",
+        "resourceClass": "medium"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6846482966",
+        "appleTeamId": "KDH8H294B2",
+        "ascApiKeyPath": "/Users/abhi/.appstoreconnect/private_keys/AuthKey_HV4UQFXG9B.p8",
+        "ascApiKeyId": "HV4UQFXG9B",
+        "ascApiKeyIssuerId": "38d878b7-29d1-4866-9940-4441223e9f96"
+      }
+    }
+  }
+}

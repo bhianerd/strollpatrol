@@ -1,0 +1,85 @@
+/* Stroll Patrol inside iMessage. Trail look from the prototype: forest, sunset, cream. Never a fitness app. */
+:root{--forest:#2f5d3a;--forest2:#24482d;--sunset:#ef9a46;--cream:#fbf3e2;--ink:#2a2420;--muted:#7a6f66;--line:#e6dccb}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Helvetica,Arial,sans-serif;background:var(--cream);color:var(--ink);-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;overscroll-behavior:none}
+textarea,input{-webkit-user-select:text;user-select:text}
+#app{padding:14px 16px calc(20px + env(safe-area-inset-bottom));max-width:560px;margin:0 auto}
+h2{margin:4px 0 2px;font-size:20px;color:var(--forest)}
+.sub{color:var(--muted);margin:0 0 12px;font-size:14px;line-height:1.4}
+.hero{display:flex;gap:12px;align-items:center;margin-bottom:8px}
+.hero img{width:64px;height:64px;object-fit:contain;flex:none}
+.tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eef3ea;color:var(--forest);text-transform:uppercase;letter-spacing:.04em}
+.tag.d3{background:#fdeedd;color:#9a5a14}.tag.d4{background:#2f3b4a;color:#ffd9a8}
+.faces{display:flex;align-items:center;gap:2px;font-size:13px;color:var(--muted);margin:8px 0}
+.faces img{width:28px;height:28px;border-radius:50%;background:#fff;object-fit:contain;margin-right:-4px;border:2px solid var(--cream)}
+.faces span{margin-left:10px}
+.catgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 12px}
+.catgrid button{border:2px solid #eee;background:#fff;border-radius:14px;padding:4px;position:relative}
+.catgrid button img{width:100%;display:block}
+.catgrid button.sel{border-color:var(--sunset);background:#fff4e6}
+.catgrid button:disabled{opacity:.25}
+.fld{display:block;font-size:13px;color:var(--muted);margin:0 0 10px}
+.fld input,textarea{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #ddd;border-radius:12px;background:#fff}
+textarea{resize:none;min-height:84px}
+.count{font-size:12px;color:var(--muted);text-align:right;margin-top:-6px;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.chips.col{flex-direction:column;align-items:stretch}
+.chips button{border:1px solid #ddd;background:#fff;border-radius:999px;padding:8px 12px;font:inherit;font-size:14px;text-align:left;color:var(--ink)}
+.chips button.sel{background:var(--forest);color:#fff;border-color:var(--forest)}
+.primary{width:100%;background:var(--forest);color:#fff;border:0;border-radius:14px;padding:14px;font:inherit;font-weight:600;font-size:17px;margin-top:6px}
+.primary:disabled{opacity:.4}
+.ghost{width:100%;background:none;border:0;color:var(--forest);padding:12px;font:inherit;font-size:15px}
+.fine{font-size:12px;color:var(--muted);text-align:center;margin:6px 0}
+.vote{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0}
+.vote button{border:2px solid #eee;background:#fff;border-radius:16px;padding:10px 8px;font:inherit;text-align:center;color:var(--ink)}
+.vote button img{width:100%;border-radius:10px;display:block;margin-bottom:6px}
+.vote button b{display:block;font-size:15px}.vote button span{font-size:12px;color:var(--muted)}
+.vote button.sel{border-color:var(--forest);outline:2px solid var(--forest)}
+.vote .vf{display:flex;justify-content:center;min-height:26px;margin-top:4px}
+.vote .vf img{width:24px;height:24px;border-radius:50%;margin:0 -3px;background:#f3eee6}
+.opt{display:flex;gap:10px;align-items:flex-start;font-size:14px;padding:6px 0 10px;color:var(--ink)}
+.opt input{width:20px;height:20px;margin:0;flex:none}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0}
+.pc img.front{width:100%;border-radius:12px;display:block}
+.scene{position:relative}
+.scene .crewcats{position:absolute;left:0;width:88%;bottom:5%;display:flex;justify-content:center;align-items:flex-end;gap:1.1%;pointer-events:none}
+.scene .crewcats img{width:13.6%;height:auto}
+.pback{background:#fff;border-radius:12px;padding:6px 12px;margin-top:10px;border:1px solid var(--line)}
+.pbrow{border-bottom:1px dashed #d8ccb4;padding:8px 0;font-size:14px}.pbrow:last-child{border:0}
+.pbrow>b{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--forest)}
+.pbrow p{margin:4px 0}.quote{font-style:italic}
+.line{background:#fff6e8;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px}
+.done{background:#eef3ea;border-radius:12px;padding:10px 12px;font-size:14px;color:var(--forest2);margin:10px 0}
+.photo{display:block;width:100%;border:2px dashed var(--forest);border-radius:14px;background:#fff;padding:16px;font:inherit;font-size:16px;color:var(--forest);margin:8px 0}
+.photo.got{border-style:solid;background:#eef3ea}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;border-radius:12px;padding:10px 14px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;text-align:center}
+#toast.on{opacity:.95}
+/* the postcard's Send sits in a bar pinned to the bottom of the sheet */
+.sendbar{position:sticky;bottom:0;z-index:4;background:var(--cream);margin:8px -16px 0;padding:8px 16px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line)}
+.sendbar .primary{margin-top:0}.sendbar .done{margin:0}
+/* trail mic and the postcard's voice stamps */
+.card.mic{background:#fffaf0}
+.card.catch{background:#fffaf0}.card.catch .ghost{text-align:left;padding:8px 0}.ghost.back{text-align:left;padding:4px 0 8px}
+.michead{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}
+.michead b{color:var(--forest);font-size:15px}.michead span{font-size:13px;color:var(--muted)}
+.recbig{display:block;width:100%;border:2px dashed var(--forest);border-radius:14px;background:#fff;padding:14px;font:inherit;font-size:16px;color:var(--forest);margin:6px 0}
+.recbig.rec{border-style:solid;background:#fdeedd;border-color:var(--sunset);color:#9a5a14}
+.recbig.done{border-style:solid;background:#eef3ea}
+.recbig:disabled{opacity:.5}
+.micnote{font-size:13px;color:#9a5a14;background:#fdeedd;border-radius:10px;padding:8px 10px;margin:8px 0 0}
+.stamps{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+.vs{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff6e8;border-radius:999px;padding:4px 12px 4px 4px;font:inherit;font-size:14px;color:var(--ink);text-align:left}
+.vs img{width:26px;height:26px;border-radius:50%;background:#fff;object-fit:contain}
+.vs.on{background:var(--forest);color:#fff;border-color:var(--forest)}
+/* compact mode: Messages gives the app the keyboard's height; show a short summary and a button to open */
+body.compact #app{padding-top:10px}
+.peek{display:flex;gap:12px;align-items:center}
+.peek img{width:56px;height:56px;object-fit:contain}
+.peek b{display:block;font-size:16px}.peek span{font-size:13px;color:var(--muted)}
+/* playground (containing app only) */
+#pg{position:sticky;top:0;z-index:5;background:var(--forest);color:#fff;padding:8px 12px calc(8px);font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#pg[hidden]{display:none}
+#pg button{border:1px solid rgba(255,255,255,.5);background:none;color:#fff;border-radius:999px;padding:4px 10px;font:inherit;font-size:13px}
+#pg button.on{background:#fff;color:var(--forest)}
+#pg .log{width:100%;font-size:12px;opacity:.85}

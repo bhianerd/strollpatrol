@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+"""Plays a whole month of Trail Playground on a booted simulator, hands-off.
+
+Needs a Debug build of the TrailPlayground scheme installed on the simulator (it has the day hook and the script hook in GameWeb.swift).
+Sets the start day, then plays three pretend friends through every beat by clicking the page's own
+buttons, checks each screen in code, records a video and saves checkpoint screenshots.
+
+  python3 native/scripts/sim/month.py --udid <sim> --start 2026-12-18 --out ~/sp-run
+Writes <out>/run.mp4, <out>/shots/*.png, <out>/log.jsonl (one line per step) and <out>/issues.txt.
+"""
+import argparse, datetime as dt, json, os, signal, subprocess, sys, time
+
+APP = "com.abhikamboji.strollpatrol.playground"  # the TrailPlayground scheme's test app
+
+PRELUDE = r"""
+const all = (s) => [...document.querySelectorAll(s)];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const find = (t, root) => all((root || "#app") + " button").find((b) => b.innerText.trim() === t || b.getAttribute("aria-label") === t);
+async function tap(t, root) {
+  const b = find(t, root); if (!b) throw new Error("no button: " + t);
+  if (b.disabled) throw new Error("disabled: " + t);
+  b.scrollIntoView({ block: "center" }); await sleep(350); b.click(); await sleep(650);
+}
+async function tapNth(sel, i) { const b = all(sel)[i]; if (!b) throw new Error("no " + sel + " #" + i); b.scrollIntoView({ block: "center" }); await sleep(350); b.click(); await sleep(650); }
+async function type(ph, v) {
+  const e = all("input,textarea").find((x) => x.placeholder === ph); if (!e) throw new Error("no field: " + ph);
+  e.scrollIntoView({ block: "center" }); await sleep(200); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); await sleep(300);
+}
+function look() {
+  const pg = document.getElementById("pg"), pgr = pg.getBoundingClientRect();
+  const h = document.querySelector("#app h1, #app h2, #app .hero b, #app section b");
+  const pr = document.querySelector("#app .primary");
+  const r = pr ? pr.getBoundingClientRect() : null;
+  return {
+    bar: pg.querySelector("span") ? pg.querySelector("span").innerText : "",
+    title: h ? h.innerText : "",
+    text: document.getElementById("app").innerText.replace(/\s+/g, " ").slice(0, 600),
+    scrollY: Math.round(scrollY), vh: innerHeight, docH: document.documentElement.scrollHeight,
+    primary: pr ? { label: pr.innerText, top: Math.round(r.top), bottom: Math.round(r.bottom), underBar: r.bottom > pgr.top && r.top < pgr.bottom } : null,
+    barTop: Math.round(pgr.top), toast: (document.querySelector(".toast") || {}).innerText || "",
+  };
+}
+"""
+
+
+class Sim:
+    def __init__(self, udid, out):
+        self.udid, self.out, self.t0 = udid, out, time.time()
+        self.docs = os.path.join(subprocess.check_output(["xcrun", "simctl", "get_app_container", udid, APP, "data"], text=True).strip(), "Documents")
+        os.makedirs(os.path.join(out, "shots"), exist_ok=True)
+        self.log = open(os.path.join(out, "log.jsonl"), "w")
+        self.issues = []
+
+    def js(self, body, timeout=30):
+        out = os.path.join(self.docs, "sp-out.txt")
+        if os.path.exists(out): os.remove(out)
+        with open(os.path.join(self.docs, "sp-run.js"), "w") as f: f.write(PRELUDE + body)
+        end = time.time() + timeout
+        while time.time() < end:
+            if os.path.exists(out):
+                time.sleep(0.05); s = open(out).read()
+                if s.startswith("ok "):
+                    s = s[3:]
+                    try: return json.loads(s)
+                    except ValueError: return s
+                raise RuntimeError(s)
+            time.sleep(0.15)
+        raise TimeoutError("page did not answer: " + body[:80])
+
+    def step(self, day, seat, what, body):
+        t = round(time.time() - self.t0, 1)
+        try:
+            self.js(body)
+            seen, err = self.js("return JSON.stringify(look())"), None
+            seen = json.loads(seen) if isinstance(seen, str) else seen
+        except Exception as e:  # keep going; the log says what broke
+            seen, err = None, str(e)
+            self.issues.append(f"{day} {seat} {what}: {err}")
+        self.log.write(json.dumps({"t": t, "day": day, "seat": seat, "step": what, "error": err, "seen": seen}) + "\n"); self.log.flush()
+        print(f"[{t:6.1f}s] {day} {seat:8} {what:28} {'ERROR ' + err if err else (seen or {}).get('bar', '')}", flush=True)
+        return seen
+
+    def shot(self, name):
+        subprocess.run(["xcrun", "simctl", "io", self.udid, "screenshot", os.path.join(self.out, "shots", name + ".png")], capture_output=True)
+
+
+SEATS = ["You", "Friend 2", "Friend 3"]
+NAMES = {"You": "Abs", "Friend 2": "Mo", "Friend 3": "Juno"}
+CATS = {"You": "Orange cat", "Friend 2": "Black cat", "Friend 3": "Calico cat"}
+
+
+def seat(name): return f'await tap({json.dumps(name)}, "#pg");'
+def tap(t): return f"await tap({json.dumps(t)});"
+def typ(ph, v): return f"await type({json.dumps(ph)}, {json.dumps(v)});"
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--udid", required=True); a.add_argument("--start", default="2026-12-18")
+    a.add_argument("--days", type=int, default=0, help="0 = through the week-4 postcard")
+    a.add_argument("--out", required=True)
+    o = a.parse_args()
+    out = os.path.expanduser(o.out); os.makedirs(out, exist_ok=True)
+
+    sim = Sim(o.udid, out)
+    start = dt.date.fromisoformat(o.start)
+    with open(os.path.join(sim.docs, "sp-today.txt"), "w") as f: f.write(o.start)
+    subprocess.run(["xcrun", "simctl", "terminate", o.udid, APP], capture_output=True)
+    subprocess.run(["xcrun", "simctl", "launch", o.udid, APP], capture_output=True, check=True)
+    time.sleep(4)
+    # The Playground page starts itself from the JS clock, so set the start day on the page too.
+    sim.js(f"await SP_PLAY.start({{ today: {json.dumps(o.start)} }}); return 'ok';")
+    video = subprocess.Popen(["xcrun", "simctl", "io", o.udid, "recordVideo", "--codec=h264", "--force", os.path.join(out, "run.mp4")],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(2); sim.t0 = time.time()
+    try:
+        play(sim, start, o.days)
+    finally:
+        video.send_signal(signal.SIGINT); video.wait(timeout=30)
+        with open(os.path.join(out, "issues.txt"), "w") as f: f.write("\n".join(sim.issues) + "\n")
+        print(f"\n{len(sim.issues)} issue(s). Output in {out}")
+
+
+def play(sim, start, days):
+    # Kickoff day: You start the trail, Friend 2 joins and skips the guess, Friend 3 joins with a guess.
+    d0 = start.isoformat()
+    sim.step(d0, "You", "start screen", seat("You")); sim.shot("00-start-cat-picker")
+    sim.step(d0, "You", "pick cat + name", tap(CATS["You"]) + typ("What friends call you", "Abs") + tap("Next"))
+    sim.step(d0, "You", "seal guess (chip)", tap("We actually do a call") + tap("Seal it and send")); sim.shot("01-trailhead-you")
+    sim.step(d0, "Friend 2", "join, skip guess", seat("Friend 2") + tap(CATS["Friend 2"]) + typ("What friends call you", "Mo") + tap("Next") + tap("Skip the guess for now"))
+    sim.step(d0, "Friend 3", "join cat picker", seat("Friend 3")); sim.shot("02-join-taken-cats")
+    sim.step(d0, "Friend 3", "join, typed guess", tap(CATS["Friend 3"]) + typ("What friends call you", "Juno") + tap("Next")
+             + typ("Something you think will happen", "Someone adopts a real cat") + tap("Seal it and send"))
+
+    week_of = {}
+    day = 1
+    while True:
+        d = start + dt.timedelta(days=day)
+        sim.step(d.isoformat(), "-", "next day", seat("You") + 'await tap("Next day ›", "#pg"); window.scrollTo(0,0);')
+        seen = sim.step(d.isoformat(), "You", "open", "")
+        bar = (seen or {}).get("bar", "")
+        try: week, beat = int(bar.split()[1]), bar.split("· ")[1]
+        except Exception: sim.issues.append(f"{d} could not read beat from bar: {bar!r}"); break
+        n = week_of.setdefault((week, beat), 0); week_of[(week, beat)] += 1
+        tag = f"w{week}-{beat}" + (f"-{n + 1}" if n else "")
+        if beat == "trail" and n == 0:
+            for i, s in enumerate(SEATS):
+                body = (seat(s) if s != "You" else "") + typ("A word or a line", ["sunny", "tired but good", "busy!"][i] + f" (w{week})") + tap("Check in")
+                if s == "Friend 2" and week == 2:
+                    body += 'await tap("You skipped your trailhead guess. Seal one now");' + typ("Something you think will happen", "Mo finally learns to bake") + tap("Seal it")
+                sim.step(d.isoformat(), s, "trail check-in", body)
+                if s == "You": sim.shot(f"{tag}-you")
+            sim.shot(f"{tag}-friend3")
+        elif beat == "trail":
+            if n == 2: sim.shot(f"{tag}-you")  # Wednesday: already checked in
+        elif beat == "bounty":
+            for s in SEATS:
+                if s == "Friend 3" and week == 2: continue  # sits out once
+                body = (seat(s) if s != "You" else "")
+                if s == "You": body += 'await tap("📷 Add a photo");'
+                body += typ("One word for your week", {"You": "pinecone", "Friend 2": "coffee", "Friend 3": "fog"}[s]) + tap("Send")
+                sim.step(d.isoformat(), s, "bounty", body)
+                if s == "You": sim.shot(f"{tag}-you")
+        elif beat == "fork":
+            votes = {"You": 0, "Friend 2": 1, "Friend 3": 0}
+            for s in SEATS:
+                if s == "Friend 3" and week == 3: continue  # leaves a 1-1 tie for the coin
+                body = (seat(s) if s != "You" else "") + f'await tapNth("#app .vote button", {votes[s]});'
+                if s == "You": body += typ("Optional", "I'll bring snacks") + tap("Add it")
+                sim.step(d.isoformat(), s, f"fork vote {votes[s]}", body)
+                if s == "You": sim.shot(f"{tag}-you")
+        elif beat == "campfire":
+            for i, s in enumerate(SEATS):
+                body = (seat(s) if s != "You" else "") + f'await tapNth("#app .chips.col button", {i});' + typ("Take your time", f"A small honest answer from {NAMES[s]} for week {week}.")
+                if s == "Friend 3": body += 'const ok=document.querySelector("#app .opt input"); ok.click(); await sleep(200);'
+                body += tap("Add to the fire")
+                sim.step(d.isoformat(), s, "campfire", body)
+                if s == "You": sim.shot(f"{tag}-you")
+        elif beat == "postcard":
+            sim.shot(f"{tag}-top")
+            # Send must show without scrolling (the sticky bar at the bottom of the sheet).
+            sim.step(d.isoformat(), "You", "send on screen", 'window.scrollTo(0, 0); await sleep(300); const sb = find("Send the postcard to the chat"); if (!sb) throw new Error("no Send"); const r = sb.getBoundingClientRect(); if (r.top < 0 || r.bottom > window.innerHeight) throw new Error(`Send at ${Math.round(r.top)}-${Math.round(r.bottom)} pt, screen ${window.innerHeight} pt`);')
+            sim.step(d.isoformat(), "You", "scroll postcard", "window.scrollTo(0, document.documentElement.scrollHeight); await sleep(600);")
+            sim.shot(f"{tag}-bottom")
+            body = tap("Send the postcard to the chat")
+            if week % 4 == 0: body = tap("Suggest a call in the chat") + body
+            sim.step(d.isoformat(), "You", "send postcard", body)
+            sim.step(d.isoformat(), "Friend 3", "view postcard", seat("Friend 3"))
+            if week >= 4: break
+        day += 1
+        if days and day > days: break
+
+
+if __name__ == "__main__":
+    sys.exit(main())
