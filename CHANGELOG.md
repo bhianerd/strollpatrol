@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.8.4 (build 10)
+
+- One-command release script
+
 ## 0.8.4 (build 9)
 
 What to Test:
