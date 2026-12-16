@@ -133,8 +133,8 @@ def status(asc, version, build):
     st, r = asc.call("GET", f"/builds/{build_id}/betaBuildLocalizations")
     loc = next((x for x in r.get("data", []) if x["attributes"]["locale"] == "en-US"), None)
     print("What to Test:", "set" if loc and loc["attributes"].get("whatsNew") else "missing")
-    st, r = asc.call("GET", f"/builds/{build_id}/betaGroups")
-    print("in Friends:", any(g["id"] == FRIENDS for g in r.get("data", [])) if st == 200 else f"unknown ({st})")
+    st, r = asc.call("GET", f"/betaGroups/{FRIENDS}/relationships/builds?limit=200")
+    print("in Friends:", any(b["id"] == build_id for b in r.get("data", [])) if st == 200 else f"unknown ({st})")
     st, r = asc.call("GET", f"/builds/{build_id}/betaAppReviewSubmission")
     state = (r.get("data") or {}).get("attributes", {}).get("betaReviewState") if st == 200 else None
     print("beta review:", state or f"not submitted ({st})")
