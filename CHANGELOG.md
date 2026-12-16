@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.6 (build 12)
+
+What to Test:
+
+- Stroll Patrol can now run on an Apple silicon Mac. Install this build from TestFlight on your Mac, then open a group chat in Messages, click the apps button and pick Stroll Patrol. If it doesn't show up or doesn't play there, say so in your feedback.
+- A Stroll Patrol icon is back on your iPhone home screen. It only shows where to find the game: open a group chat in Messages, tap the apps button (+) and pick Stroll Patrol. The game itself is still only in Messages.
+- Everything else plays as in build 11.
+
 ## 0.8.5 (build 11)
 
 What to Test:

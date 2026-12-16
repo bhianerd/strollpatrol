@@ -33,13 +33,15 @@ jobs:
               -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -40
             test "${PIPESTATUS[0]}" = 0
           done
-      - name: The shipped app is iMessage-only, and both game bundles carry the page
+      - name: The shipped app is the guide app plus the game in Messages, and both game bundles carry the page
         run: |
           APP=$(find ~/Library/Developer/Xcode/DerivedData -path '*Debug-iphonesimulator/StrollPatrol.app' -maxdepth 5 | head -1)
           PLAY=$(find ~/Library/Developer/Xcode/DerivedData -path '*Debug-iphonesimulator/TrailPlayground.app' -maxdepth 5 | head -1)
-          test "$(/usr/libexec/PlistBuddy -c 'Print :LSApplicationLaunchProhibited' "$APP/Info.plist")" = true
+          # A real (non-stub) containing app, so App Store Connect lets it run on a Mac.
+          ! /usr/libexec/PlistBuddy -c 'Print :LSApplicationLaunchProhibited' "$APP/Info.plist" 2>/dev/null
+          grep -rq --exclude-dir=PlugIns "Stroll Patrol lives in Messages" "$APP"
           test ! -e "$APP/Web" && test ! -e "$APP/PlugIns/TrailPlayground.app"
           test -f "$APP/PlugIns/StrollPatrolMessages.appex/Web/art/postcard-maple-hollow.png"
           test -f "$APP/PlugIns/StrollPatrolMessages.appex/Web/core/game.js"
           test -f "$PLAY/Web/index.html" && test -f "$PLAY/Web/core/game.js" && test -f "$PLAY/Web/art/cat8-8.png"
-          echo "Shipped app: Messages stub + extension. Trail Playground is its own test app."
+          echo "Shipped app: guide app + extension. Trail Playground is its own test app."

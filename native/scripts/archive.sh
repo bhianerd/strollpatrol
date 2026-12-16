@@ -20,15 +20,20 @@ xcodegen generate --quiet
 rm -rf build/StrollPatrol.xcarchive build/export
 xcodebuild -project StrollPatrol.xcodeproj -scheme StrollPatrol -configuration Release \
   -destination 'generic/platform=iOS' -archivePath build/StrollPatrol.xcarchive "${KEY[@]}" archive | grep -E "error:|ARCHIVE"
-# Friends must get the iMessage-only app: a stub with no home screen icon and no Trail Playground.
+# Friends must get the guide app (no game page of its own, so nobody takes it for the game) and no Trail Playground.
 APPDIR=build/StrollPatrol.xcarchive/Products/Applications/StrollPatrol.app
-test "$(/usr/libexec/PlistBuddy -c 'Print :LSApplicationLaunchProhibited' "$APPDIR/Info.plist")" = true
-# App Store Connect refuses the stub without an app icon.
+test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APPDIR/Info.plist")" = com.abhikamboji.strollpatrol
+# A Messages stub can't run on a Mac (docs/DECISIONS.md, 2026-12-16): the containing app must be our own code.
+if /usr/libexec/PlistBuddy -c 'Print :LSApplicationLaunchProhibited' "$APPDIR/Info.plist" >/dev/null 2>&1; then
+  echo "archive.sh: containing app is launch-prohibited (a Messages stub); it wouldn't run on a Mac" >&2; exit 1
+fi
+grep -rq --exclude-dir=PlugIns "Stroll Patrol lives in Messages" "$APPDIR"
+# App Store Connect refuses an app without an app icon.
 /usr/libexec/PlistBuddy -c 'Print :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconName' "$APPDIR/Info.plist" >/dev/null
 test -d "$APPDIR/PlugIns/StrollPatrolMessages.appex" && test ! -e "$APPDIR/Web"
 if ls build/StrollPatrol.xcarchive/Products/Applications | grep -q TrailPlayground; then
   echo "archive.sh: Trail Playground is in the archive; not uploading" >&2; exit 1
 fi
-echo "archive.sh: messages-only app, no Trail Playground"
+echo "archive.sh: guide app + Messages extension, no Trail Playground"
 xcodebuild -exportArchive -archivePath build/StrollPatrol.xcarchive -exportOptionsPlist ExportOptions.plist \
   -exportPath build/export "${KEY[@]}" | grep -E "error|EXPORT|Upload"
