@@ -14,7 +14,7 @@ def write(folder, contents):
 
 info = {"author": "xcode", "version": 1}
 app = os.path.join(ROOT, "native", "Playground", "Assets.xcassets")
-# The Messages stub that ships needs the same app icon, or App Store Connect refuses it.
+# The guide app that ships (MessagesApp) needs the same app icon, or App Store Connect refuses it.
 for cat in (app, os.path.join(ROOT, "native", "MessagesApp", "Assets.xcassets")):
     write(cat, {"info": info})
     write(os.path.join(cat, "AppIcon.appiconset"), {"images": [{"filename": "AppIcon-1024.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}], "info": info})
