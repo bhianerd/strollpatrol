@@ -68,11 +68,13 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("--version", required=True); a.add_argument("--build", required=True)
     a.add_argument("--wait-minutes", type=int, default=45); a.add_argument("--dry-run", action="store_true")
+    a.add_argument("--status", action="store_true", help="only read the build's state; change nothing")
     o = a.parse_args()
     notes = what_to_test(o.version, o.build)
     print("What to Test:\n" + notes + "\n")
     if o.dry_run: return
     asc = ASC(os.environ["ASC_KEY_PATH"])
+    if o.status: return status(asc, o.version, o.build)
 
     # 1. Wait until Apple has processed the upload.
     end, build_id = time.time() + o.wait_minutes * 60, None
@@ -118,6 +120,24 @@ def main():
         sys.exit(f"beta review submission failed: {st} {r}")
     else:
         print("submitted for beta review:", r["data"]["attributes"].get("betaReviewState"))
+
+
+def status(asc, version, build):
+    """Read-only: processing state, What to Test, Friends group and beta review state of one build."""
+    st, r = asc.call("GET", f"/builds?filter[app]={APP_ID}&filter[version]={build}"
+                            f"&filter[preReleaseVersion.version]={version}&fields[builds]=processingState")
+    if st != 200: sys.exit(f"build lookup failed: {st} {r}")
+    if not r["data"]: sys.exit(f"build {version} ({build}) is not in App Store Connect")
+    build_id = r["data"][0]["id"]
+    print(f"build {version} ({build}): {r['data'][0]['attributes']['processingState']}")
+    st, r = asc.call("GET", f"/builds/{build_id}/betaBuildLocalizations")
+    loc = next((x for x in r.get("data", []) if x["attributes"]["locale"] == "en-US"), None)
+    print("What to Test:", "set" if loc and loc["attributes"].get("whatsNew") else "missing")
+    st, r = asc.call("GET", f"/builds/{build_id}/betaGroups")
+    print("in Friends:", any(g["id"] == FRIENDS for g in r.get("data", [])) if st == 200 else f"unknown ({st})")
+    st, r = asc.call("GET", f"/builds/{build_id}/betaAppReviewSubmission")
+    state = (r.get("data") or {}).get("attributes", {}).get("betaReviewState") if st == 200 else None
+    print("beta review:", state or f"not submitted ({st})")
 
 
 if __name__ == "__main__":

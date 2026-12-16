@@ -26,6 +26,10 @@ on:
         description: Only What to Test, Friends group and beta review, for a build already uploaded (version and build from native/project.yml)
         type: boolean
         default: false
+      status_only:
+        description: Only read the state of the build in native/project.yml (processing, What to Test, Friends, beta review); changes nothing
+        type: boolean
+        default: false
   pull_request:
     paths: [".github/workflows/cloud-mac.yml", "native/scripts/ci/**"]
 
@@ -39,7 +43,7 @@ permissions:
 jobs:
   sim:
     name: Simulator playthrough
-    if: github.event_name == 'pull_request' || (inputs.run != 'none' && !inputs.steps_only)
+    if: github.event_name == 'pull_request' || (inputs.run != 'none' && !inputs.steps_only && !inputs.status_only)
     runs-on: macos-15
     timeout-minutes: 40
     steps:
@@ -86,7 +90,7 @@ jobs:
     name: Archive and upload to TestFlight
     needs: sim
     # Runs after a passing playthrough, or alone when run is "none". Never on pull requests.
-    if: always() && github.event_name == 'workflow_dispatch' && inputs.upload && !inputs.steps_only && (needs.sim.result == 'success' || needs.sim.result == 'skipped')
+    if: always() && github.event_name == 'workflow_dispatch' && inputs.upload && !inputs.steps_only && !inputs.status_only && (needs.sim.result == 'success' || needs.sim.result == 'skipped')
     runs-on: xcode-27   # newest Xcode and iOS SDK, which App Store Connect asks for
     timeout-minutes: 40
     outputs:
@@ -118,7 +122,7 @@ jobs:
     name: What to Test, Friends group, beta review
     needs: upload
     # always(): a skipped simulator run (run "none") would otherwise skip this job too, even after a good upload.
-    if: always() && github.event_name == 'workflow_dispatch' && (needs.upload.result == 'success' || inputs.steps_only)
+    if: always() && github.event_name == 'workflow_dispatch' && (needs.upload.result == 'success' || inputs.steps_only || inputs.status_only)
     runs-on: ubuntu-latest   # waits for Apple's processing on cheap Linux minutes
     timeout-minutes: 60
     permissions:
@@ -141,9 +145,10 @@ jobs:
           ASC_KEY_PATH: ${{ runner.temp }}/keys/AuthKey_HV4UQFXG9B.p8
           VERSION: ${{ steps.v.outputs.version }}
           BUILD: ${{ steps.v.outputs.build }}
-        run: python3 native/scripts/ci/testflight.py --version "$VERSION" --build "$BUILD"
+          STATUS: ${{ inputs.status_only && '--status' || '' }}
+        run: python3 native/scripts/ci/testflight.py --version "$VERSION" --build "$BUILD" $STATUS
       - name: Tag the uploaded commit
-        if: needs.upload.result == 'success'   # with steps_only, this commit isn't the one uploaded
+        if: needs.upload.result == 'success' && !inputs.status_only   # with steps_only, this commit isn't the one uploaded
         env:
           TAG: v${{ steps.v.outputs.version }}-build${{ steps.v.outputs.build }}
         run: git tag "$TAG" && git push origin "$TAG"
