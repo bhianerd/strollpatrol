@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.8.5 (build 10)
+## 0.8.5 (build 11)
 
 What to Test:
 
@@ -8,7 +8,11 @@ What to Test:
 - A guess sealed late asks about the rest of the month, and it unseals with everyone else's on the week 4 postcard.
 - Each month gets its own guess. On the week 4 postcard, after the reveal, "Seal a guess for weeks 5 to 8" opens the next one. Week 8 shows only month 2's guesses.
 - Sealing a guess sends its own small bubble ("A guess got sealed"), so the day's card keeps its caption.
-- Everything else plays as in build 9.
+- Everything else plays as in build 10.
+
+## 0.8.4 (build 10)
+
+- One-command release script
 
 ## 0.8.4 (build 9)
 

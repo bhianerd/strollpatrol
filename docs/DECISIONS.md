@@ -178,7 +178,13 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Where:** `native/Shared/TesterLog.swift` (logic and sink, tested by `native/Tests/TesterLog`), `GameWeb` (its own `tester` bridge), `web/app.js` (`SP_APP.tester`, the card). On in the iMessage app. Trail Playground turns it on only in a Debug build launched with `-SPTesterLog`, which `native/scripts/sim/tester.py` uses to test it on the simulator. Debug rows have `is_debug` true and stay out of the view.
 - **Version:** 0.8.4 build 9.
 
-## 2026-12-16 · 0.8.5 build 10 · the month's guess stays open
+## 2026-12-16: One-command release (scripts/release.sh)
+- **Why:** Abs wants every app released by a script he runs himself in Terminal, so no Claude session spends tokens walking through a build, for all his apps and going forward.
+- **What it does:** `scripts/release.sh [PR numbers]` merges the PRs in order, runs the game tests, the bundle check and the tester log test, bumps the build number in native/project.yml, writes the CHANGELOG entry (an existing `## Unreleased` section, or the merged PR titles), commits to main and uploads. Then `scripts/testflight.py` sets What to Test from the CHANGELOG, makes sure the build is in the Friends public-link group and submitted for TestFlight beta review (never App Store review), the release is tagged `v<version>-build<N>` and the public link is printed. It stops at the first failure and picks up where it stopped when re-run.
+- **Uploads on GitHub's cloud Mac by default** (this repo is public, so those minutes are free): it runs the existing Cloud Mac workflow with `upload` ticked and no simulator run, and follows it until it's done. That workflow already does What to Test, Friends and beta review and tags the release; the local steps afterwards find them done and only print the link. `--local` uploads from the Mac with native/scripts/archive.sh instead, which needs the tester log key at ~/.stroll-patrol/tester-log-key.
+- **The same script is used in every app** (Daily Doodle, MapTap Chat, Stroll Patrol, Village Paws); only `scripts/release.conf` differs.
+
+## 2026-12-16 · 0.8.5 build 11 · the month's guess stays open
 
 - **What:** anyone without a guess for the month can seal one from any day's card (it used to be only the Trailhead and the Mon to Wed trail card, and only until week 4 began). Each four weeks is a month with its own guess (weeks 1 to 4, 5 to 8, ...), revealed on that month's last postcard. On a reveal Sunday the next month's guess opens, so there is always a guess open and nobody is locked out.
 - **Why:** Abs: "if u havent done the month prediction, you should let the eprson do it, rather than them missing it and not being able to do it". Before this, a friend who only opened Thursday to Sunday, or opened first in week 4, or joined after week 3, could never make one, and from week 5 on there was no new guess at all (week 8 showed month 1's guesses again).
@@ -186,4 +192,4 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **State:** month 1's guess stays in `th`, so build 9 phones in the same chat still read and reveal it. Months 2+ go in `g: { [month]: guess }`. The link drops guesses of months that have already been revealed (`th` from week 5, `g[m]` once month m is over); worst case is two months of guesses (a reveal Sunday), which a test checks still fits one bubble.
 - **Bubble:** sealing sends its own bubble (key `<crew>.<week>.seal`, "A guess got sealed", "Sealed until week N") instead of renaming the day's bubble.
 - **Checks:** `test/core.test.js` (window per day, reveal per month, trimming, link budget) and `test/web.test.js` (late joiner on a Thursday, a Saturday-only friend, month 2), plus `native/scripts/sim/month.py`, which now seals Mo's guess late on week 3's Thursday, checks the week 4 reveal shows it, and seals a month 2 guess on the reveal Sunday.
-- **Version:** 0.8.5 build 10.
+- **Version:** 0.8.5 build 11.
