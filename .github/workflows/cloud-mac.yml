@@ -94,6 +94,10 @@ jobs:
       build: ${{ steps.v.outputs.build }}
     steps:
       - uses: actions/checkout@v4
+      - name: Tester log key is set
+        env: { TESTER_LOG_KEY: "${{ secrets.TESTER_LOG_KEY }}" }
+        # Friends builds must log who is testing; stop before spending Mac minutes on a build that can't.
+        run: test -n "$TESTER_LOG_KEY" || { echo "::error::Add the repo secret TESTER_LOG_KEY (Settings, Secrets and variables, Actions) before uploading"; exit 1; }
       - id: v
         name: Version and build number from native/project.yml
         run: |
