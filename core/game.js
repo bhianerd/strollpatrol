@@ -4,7 +4,8 @@
 //
 // State (short keys keep the link small):
 // { v: 1, c: crewId, k: kickoff date, h: host player id,
-//   p: { [pid]: { s: seq, c: cat 1-8, n: name, th: sealed guess | "", w: { [week]: answers } } } }
+//   p: { [pid]: { s: seq, c: cat 1-8, n: name, th: month 1's sealed guess | "", g: { [month 2+]: sealed guess },
+//                 w: { [week]: answers } } } }
 // answers: { t: trail word, b: bounty word, f: fork vote 0|1, u: uphill line, q: campfire question 0-2,
 //            a: campfire answer, ok: 1 if the writer OK'd it for the postcard,
 //            v: voice stamps { [day number since kickoff]: [record id, seconds] } }
@@ -47,6 +48,23 @@
     return { week, beat, day: today };
   }
   const isRevealWeek = (week) => week % 4 === 0;
+
+  // ---------- the month's guess (the Trailhead prediction) ----------
+  // Every four weeks is a month: weeks 1-4 are month 1, 5-8 month 2, and so on. Each friend can seal
+  // one guess per month, and the month's guesses unseal on its last postcard (week 4, 8, ...).
+  // The guess stays open to anyone who hasn't sealed one, any day of the month, so joining late or
+  // missing the Trailhead never locks someone out. On the reveal Sunday this month's guesses are
+  // out, so the next month's guess opens that day.
+  const monthOf = (week) => Math.ceil(week / 4);
+  const revealWeekOf = (month) => month * 4;
+  // Which month's guess is open on a date, when it unseals, and whether the whole month is still ahead
+  // (its first week, or the reveal Sunday before it) or only the rest of it.
+  function guessWindow(kickoff, today) {
+    const { week, beat } = beatOn(kickoff, today);
+    const next = beat === "postcard" && isRevealWeek(week);
+    const month = monthOf(week) + (next ? 1 : 0);
+    return { month, reveal: revealWeekOf(month), fresh: next || week === revealWeekOf(month) - 3 };
+  }
 
   // ---------- seeded picks (same on every phone) ----------
   function hash(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -94,8 +112,15 @@
     return edit(next, pid, (e) => { e.c = cat; e.n = clean(name, C.NAME_LIMIT); });
   }
 
-  // Trailhead: a sealed guess, or "" for skipped (it can still be sealed later from the trail card).
-  const seal = (st, pid, guess) => edit(st, pid, (e) => { e.th = clean(guess, C.TRAILHEAD.limit); });
+  // The month's guess: a sealed guess, or "" for skipped (it can still be sealed later that month).
+  // Month 1 keeps its old place (`th`) so older builds in the same chat still read and reveal it.
+  const seal = (st, pid, guess, month = 1) => edit(st, pid, (e) => {
+    const g = clean(guess, C.TRAILHEAD.limit);
+    if (month === 1) { e.th = g; return; }
+    e.g = e.g || {};
+    if (g) e.g[month] = g; else delete e.g[month];
+    if (!Object.keys(e.g).length) delete e.g;
+  });
   const trailWord = (st, pid, week, word) => edit(st, pid, (e) => { wk(e, week).t = clean(word, 60); });
   const bounty = (st, pid, week, word) => edit(st, pid, (e) => { wk(e, week).b = clean(word, C.BOUNTY.limit) || "📷"; });
   const vote = (st, pid, week, side) => edit(st, pid, (e) => { if (side !== 0 && side !== 1) throw new Error("bad vote"); wk(e, week).f = side; });
@@ -147,7 +172,8 @@
 
   // Faces only: who did it. Never who didn't (sitting out is invisible).
   const who = (st, week, key) => answers(st, week).filter((a) => a[key] != null && a[key] !== "").map((a) => a.pid);
-  const sealed = (st) => crew(st).filter((pid) => st.p[pid].th);
+  const guessOf = (st, pid, month = 1) => { const e = st.p[pid]; if (!e) return ""; return (month === 1 ? e.th : (e.g || {})[month]) || ""; };
+  const sealed = (st, month = 1) => crew(st).filter((pid) => guessOf(st, pid, month));
 
   // Friday: most votes wins; a tie (or no votes) is broken by the crew's seed, the same on every phone.
   function forkResult(st, week) {
@@ -165,7 +191,8 @@
     const a = answers(st, week);
     const lines = a.filter((x) => x.a && x.ok).map((x) => ({ pid: x.pid, name: nameOf(st, x.pid), q: C.CAMPFIRE[(week - 1) % C.CAMPFIRE.length][x.q], text: x.a }));
     const stamped = a.filter((x) => ["t", "b", "f", "a"].some((k) => x[k] != null && x[k] !== "") || (x.v && Object.keys(x.v).length)).map((x) => x.pid);
-    const reveal = isRevealWeek(week) ? sealed(st).map((pid) => ({ pid, name: nameOf(st, pid), guess: st.p[pid].th })) : null;
+    const m = monthOf(week);
+    const reveal = isRevealWeek(week) ? sealed(st, m).map((pid) => ({ pid, name: nameOf(st, pid), guess: guessOf(st, pid, m) })) : null;
     return { week, place, lines, stamped, words: a.filter((x) => x.b).map((x) => ({ pid: x.pid, word: x.b })), reveal, voices: voices(st, week).filter((x) => x.key) };
   }
 
@@ -186,6 +213,10 @@
   function trim(st, currentWeek, keep = KEEP_WEEKS) {
     const next = JSON.parse(JSON.stringify(st));
     Object.values(next.p).forEach((e) => {
+      // Guesses from months before this one have been revealed already (on that month's last postcard).
+      const month = monthOf(currentWeek);
+      if (month > 1) delete e.th;
+      if (e.g) { Object.keys(e.g).forEach((m) => { if (Number(m) < month) delete e.g[m]; }); if (!Object.keys(e.g).length) delete e.g; }
       if (!e.w) return;
       Object.keys(e.w).forEach((w) => { if (Number(w) <= currentWeek - keep) delete e.w[w]; });
     });
@@ -193,7 +224,7 @@
   }
 
   const api = {
-    MAX_CREW, beatOn, isRevealWeek, firstSunday, addDays, daysBetween, weekday, forkPlaces, placeOrder,
+    MAX_CREW, beatOn, isRevealWeek, monthOf, revealWeekOf, guessWindow, guessOf, firstSunday, addDays, daysBetween, weekday, forkPlaces, placeOrder,
     newCrew, join, seal, trailWord, bounty, vote, uphill, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
     pids, crew, nameOf, who, sealed, freeCats, answers, forkResult, postcard, merge, trim, hash, me,
   };

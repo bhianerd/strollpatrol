@@ -261,3 +261,69 @@ test("nothing is offered as missed before its day has passed", async () => {
   await seat(t, 0);
   assert.doesNotMatch(text(t.d), /Missed a day this week\?/);
 });
+
+test("the month's guess stays open: a late joiner, a Saturday-only friend, and a new guess for month 2", async () => {
+  const t = boot();
+  const sends = [];
+  const host = t.w.SP_HOST;
+  t.w.SP_HOST = (m) => { if (m.type === "send") sends.push(m); host(m); };
+  await t.w.SP_PLAY.start({ today: "2026-12-13" }); // a Sunday kickoff
+  await tick();
+  await join(t, 0, "Orange cat", "Sam", "We actually do a call");
+  await join(t, 1, "Black cat", "Lee", ""); // skips at the Trailhead
+
+  // Week 3 Thursday: Kit joins late. The join screen asks about the rest of the month, not the next 4 weeks.
+  await nextDay(t, 18);
+  await seat(t, 2);
+  await click(t.d, "Grey cat");
+  await type(t.w, t.d.querySelector("input[type=text]"), "Kit");
+  await click(t.d, "Next");
+  assert.match(text(t.d), /One guess about the rest of this month\. Sealed until week 4\./);
+  await click(t.d, "Skip the guess for now");
+  // ...and can still seal one from the bounty screen (not only Monday to Wednesday).
+  assert.match(text(t.d), /Thursday bounty/);
+  await click(t.d, "You skipped your trailhead guess. Seal one now");
+  await type(t.w, t.d.querySelector(".card.seal textarea"), "Someone visits someone");
+  await click(t.d, "Seal it");
+  assert.match(text(t.d), /Sealed\. Nobody sees it until week 4\./);
+  const sealBubble = sends[sends.length - 1].bubble;
+  assert.strictEqual(sealBubble.caption, "A guess got sealed");
+  assert.strictEqual(sealBubble.sub, "Sealed until week 4");
+  assert.match(sealBubble.key, /\.3\.seal$/, "its own bubble, so the day's card keeps its caption");
+
+  // Week 4 Saturday, the day before the reveal: Lee opens for the first time since the Trailhead.
+  await nextDay(t, 9);
+  await seat(t, 1);
+  assert.match(text(t.d), /Campfire/);
+  await click(t.d, "You skipped your trailhead guess. Seal one now");
+  await click(t.d, "Someone picks up a new hobby"); // a chip fills the box
+  await click(t.d, "Seal it");
+
+  // Week 4 Sunday: all three guesses unseal, and month 2's guess opens.
+  await nextDay(t);
+  await seat(t, 0);
+  assert.match(text(t.d), /Week 4 · reveal/);
+  for (const g of ["Sam: We actually do a call", "Lee: Someone picks up a new hobby", "Kit: Someone visits someone"]) assert.match(text(t.d), new RegExp(g));
+  assert.match(text(t.d), /Seal a guess for weeks 5 to 8/);
+  sendBarHolds(t.d, "Send the postcard to the chat");
+
+  // Week 6 Wednesday: Kit seals month 2's guess; week 8's reveal shows only month 2's guesses.
+  await nextDay(t, 17);
+  await seat(t, 2);
+  await click(t.d, "Seal a guess for weeks 5 to 8");
+  assert.match(text(t.d), /One guess about the rest of this month\. Sealed until week 8\./);
+  await type(t.w, t.d.querySelector(".card.seal textarea"), "Kit finally bakes bread");
+  await click(t.d, "Seal it");
+  await seat(t, 0);
+  assert.match(text(t.d), /Seal a guess for weeks 5 to 8/, "Sam hasn't sealed month 2 yet");
+  await nextDay(t, 11); // week 8 Sunday
+  assert.match(text(t.d), /Week 8 · reveal/);
+  assert.match(text(t.d), /Kit: Kit finally bakes bread/);
+  assert.doesNotMatch(text(t.d), /We actually do a call/, "month 1's guesses don't come back");
+  assert.match(text(t.d), /Seal a guess for weeks 9 to 12/);
+
+  const all = sends.map((s) => s.bubble.caption + " " + s.bubble.sub).join("\n") + text(t.d);
+  assert.doesNotMatch(all, /\b\d+ of \d+\b|didn't|missing|left out|hasn't/i);
+  sends.forEach((s) => { assert.ok(s.token.length <= 4500); assert.match(s.bubble.key, /^\w+\.\d+\.\w+$/); });
+  assert.deepStrictEqual(t.errors, []);
+});
