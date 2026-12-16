@@ -95,7 +95,7 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Pictures are bundled files** in `web/art/`, loaded from the app bundle, never by URL. A test fails if any picture the game names or shows is missing, which is the check that would have caught the blank-cat bug.
 - **Faces, never counts.** Bubbles and screens name who did something ("Sam and Lee sat by the fire") and never who didn't. A test scans every caption and screen for counts like "2 of 3".
 - **Campfire answers stay hidden until Sunday**, and only answers OK'd for the postcard appear on it. Trailhead guesses stay sealed until week 4.
-- **A skipped trailhead guess can be sealed later** from the trail card, until week 4.
+- **A skipped trailhead guess can be sealed later** from the trail card, until week 4. (Since 0.8.5: from any day's card, and each month has its own guess; see 2026-12-16 below.)
 - **The bounty photo goes in the chat as its own message** (the native photo picker), not inside the link, which can't hold a picture. The word rides in the link.
 - **Once a month, a nudge for a real call.** The week-4 postcard offers "Suggest a call in the chat", which only puts a line in the compose field for the person to send or not.
 - **Everything friends type is shown as text, never HTML** (all screens build elements with textContent; a test feeds a name like `<b>x</b>`).
@@ -177,3 +177,13 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Storage:** a new add-only table `stroll_tester_log` (and a `stroll_testers` view, one row per phone) in the free daily-doodle Supabase project, next to Daily Doodle's own table. The app ships only the publishable key; it can insert those columns and read nothing back. CloudKit's public database was the other option; Supabase won because the table and view are readable in the dashboard and through the Supabase connector without the CloudKit console, and the code is shared with Daily Doodle's log.
 - **Where:** `native/Shared/TesterLog.swift` (logic and sink, tested by `native/Tests/TesterLog`), `GameWeb` (its own `tester` bridge), `web/app.js` (`SP_APP.tester`, the card). On in the iMessage app. Trail Playground turns it on only in a Debug build launched with `-SPTesterLog`, which `native/scripts/sim/tester.py` uses to test it on the simulator. Debug rows have `is_debug` true and stay out of the view.
 - **Version:** 0.8.4 build 9.
+
+## 2026-12-16 · 0.8.5 build 10 · the month's guess stays open
+
+- **What:** anyone without a guess for the month can seal one from any day's card (it used to be only the Trailhead and the Mon to Wed trail card, and only until week 4 began). Each four weeks is a month with its own guess (weeks 1 to 4, 5 to 8, ...), revealed on that month's last postcard. On a reveal Sunday the next month's guess opens, so there is always a guess open and nobody is locked out.
+- **Why:** Abs: "if u havent done the month prediction, you should let the eprson do it, rather than them missing it and not being able to do it". Before this, a friend who only opened Thursday to Sunday, or opened first in week 4, or joined after week 3, could never make one, and from week 5 on there was no new guess at all (week 8 showed month 1's guesses again).
+- **Late guesses:** no score and no "late" tag; a late guess unseals with the others, in keeping with "skipping costs nothing". The ask says "the rest of this month" instead of "the next 4 weeks", and every ask names the week it unseals. A friend who joins late gets the same ask on the join screen.
+- **State:** month 1's guess stays in `th`, so build 9 phones in the same chat still read and reveal it. Months 2+ go in `g: { [month]: guess }`. The link drops guesses of months that have already been revealed (`th` from week 5, `g[m]` once month m is over); worst case is two months of guesses (a reveal Sunday), which a test checks still fits one bubble.
+- **Bubble:** sealing sends its own bubble (key `<crew>.<week>.seal`, "A guess got sealed", "Sealed until week N") instead of renaming the day's bubble.
+- **Checks:** `test/core.test.js` (window per day, reveal per month, trimming, link budget) and `test/web.test.js` (late joiner on a Thursday, a Saturday-only friend, month 2), plus `native/scripts/sim/month.py`, which now seals Mo's guess late on week 3's Thursday, checks the week 4 reveal shows it, and seals a month 2 guess on the reveal Sunday.
+- **Version:** 0.8.5 build 10.

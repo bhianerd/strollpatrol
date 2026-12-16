@@ -92,6 +92,8 @@ CATS = {"You": "Orange cat", "Friend 2": "Black cat", "Friend 3": "Calico cat"}
 def seat(name): return f'await tap({json.dumps(name)}, "#pg");'
 def tap(t): return f"await tap({json.dumps(t)});"
 def typ(ph, v): return f"await type({json.dumps(ph)}, {json.dumps(v)});"
+def has(t): return f'if (!document.getElementById("app").innerText.includes({json.dumps(t)})) throw new Error("not on screen: " + {json.dumps(t)});'
+
 
 
 def main():
@@ -146,8 +148,6 @@ def play(sim, start, days):
         if beat == "trail" and n == 0:
             for i, s in enumerate(SEATS):
                 body = (seat(s) if s != "You" else "") + typ("A word or a line", ["sunny", "tired but good", "busy!"][i] + f" (w{week})") + tap("Check in")
-                if s == "Friend 2" and week == 2:
-                    body += 'await tap("You skipped your trailhead guess. Seal one now");' + typ("Something you think will happen", "Mo finally learns to bake") + tap("Seal it")
                 sim.step(d.isoformat(), s, "trail check-in", body)
                 if s == "You": sim.shot(f"{tag}-you")
             sim.shot(f"{tag}-friend3")
@@ -161,6 +161,13 @@ def play(sim, start, days):
                 body += typ("One word for your week", {"You": "pinecone", "Friend 2": "coffee", "Friend 3": "fog"}[s]) + tap("Send")
                 sim.step(d.isoformat(), s, "bounty", body)
                 if s == "You": sim.shot(f"{tag}-you")
+                if s == "Friend 2" and week == 3:
+                    # Mo skipped the Trailhead guess and seals it late, on a Thursday of week 3: open any day of the month.
+                    sim.step(d.isoformat(), s, "seal guess late", tap("You skipped your trailhead guess. Seal one now")
+                             + has("One guess about the rest of this month. Sealed until week 4.")
+                             + typ("Something you think will happen", "Mo finally learns to bake") + tap("Seal it")
+                             + has("Sealed. Nobody sees it until week 4."))
+                    sim.shot(f"{tag}-friend2-sealed-late")
         elif beat == "fork":
             votes = {"You": 0, "Friend 2": 1, "Friend 3": 0}
             for s in SEATS:
@@ -186,6 +193,13 @@ def play(sim, start, days):
             if week % 4 == 0: body = tap("Suggest a call in the chat") + body
             sim.step(d.isoformat(), "You", "send postcard", body)
             sim.step(d.isoformat(), "Friend 3", "view postcard", seat("Friend 3"))
+            if week == 4:
+                # The reveal shows the late guess too, and month 2's guess opens the same day.
+                sim.step(d.isoformat(), "Friend 3", "reveal has late guess", has("Mo: Mo finally learns to bake") + has("Juno: Someone adopts a real cat"))
+                sim.step(d.isoformat(), "Friend 3", "seal month 2 guess", tap("Seal a guess for weeks 5 to 8")
+                         + typ("Something you think will happen", "We all meet up in person") + tap("Seal it")
+                         + has("Sealed. Nobody sees it until week 8."))
+                sim.shot(f"{tag}-friend3-month2")
             if week >= 4: break
         day += 1
         if days and day > days: break

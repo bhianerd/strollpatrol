@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.5 (build 10)
+
+What to Test:
+
+- The month's guess (the Trailhead prediction) never closes on you. If you skipped it or joined late, "You skipped your trailhead guess. Seal one now" now shows under every day's card, Thursday to Sunday too, right up to the week 4 reveal.
+- A guess sealed late asks about the rest of the month, and it unseals with everyone else's on the week 4 postcard.
+- Each month gets its own guess. On the week 4 postcard, after the reveal, "Seal a guess for weeks 5 to 8" opens the next one. Week 8 shows only month 2's guesses.
+- Sealing a guess sends its own small bubble ("A guess got sealed"), so the day's card keeps its caption.
+- Everything else plays as in build 9.
+
 ## 0.8.4 (build 9)
 
 What to Test:

@@ -9,7 +9,7 @@ Stroll Patrol as a game a friend group plays inside their iMessage chat. Plan ag
 
 ## What friends see
 1. Someone taps Start a crew in the iMessage drawer. One bubble lands in the chat.
-2. Each friend taps it, picks a cat nobody else has, and seals a Trailhead guess or skips.
+2. Each friend taps it, picks a cat nobody else has, and seals a Trailhead guess or skips (a skipped or late guess can be sealed from any day's card until that month's reveal; each month has its own).
 3. Each day, the first person to open the app posts that day's card: trail card (Mon to Wed), Thursday bounty (a photo goes into the chat as a normal photo), Friday fork (picks Sunday's place), Saturday Campfire (three questions, gentle to deep, or sit out unseen), Sunday postcard.
 4. Each card is one bubble that updates in place, showing faces of who joined in, never who's missing.
 
