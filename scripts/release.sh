@@ -77,16 +77,16 @@ build_check() {
 # Prints "VERSION BUILD" from the first version file.
 read_version() {
   local f=${VERSION_FILES%% *} v b
-  v=$(grep -oE 'MARKETING_VERSION[:=] *"?[0-9.]+' "$f" | head -1 | grep -oE '[0-9.]+$')
-  b=$(grep -oE 'CURRENT_PROJECT_VERSION[:=] *"?[0-9]+' "$f" | grep -oE '[0-9]+$' | sort -n | tail -1)
+  v=$(grep -oE 'MARKETING_VERSION *[:=] *"?[0-9.]+' "$f" | head -1 | grep -oE '[0-9.]+$')
+  b=$(grep -oE 'CURRENT_PROJECT_VERSION *[:=] *"?[0-9]+' "$f" | grep -oE '[0-9]+$' | sort -n | tail -1)
   echo "${v:-1.0} ${b:-0}"
 }
 
 write_version() {  # VERSION BUILD
   local f
   for f in $VERSION_FILES; do
-    sed -i '' -E -e "s/(MARKETING_VERSION[:=] *\"?)[0-9.]+/\1$1/g" \
-                 -e "s/(CURRENT_PROJECT_VERSION[:=] *\"?)[0-9]+/\1$2/g" "$f"
+    sed -i '' -E -e "s/(MARKETING_VERSION *[:=] *\"?)[0-9.]+/\1$1/g" \
+                 -e "s/(CURRENT_PROJECT_VERSION *[:=] *\"?)[0-9]+/\1$2/g" "$f"
     git add "$f"
   done
 }
