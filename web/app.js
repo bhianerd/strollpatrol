@@ -140,6 +140,7 @@
     } else if (beat === "campfire") { const d = ids("a"); caption = "Campfire"; sub = `${joinNames(namesOf(st, d))} sat by the fire`; }
     let cats;
     if (beat === "postcard") { const pc = G.postcard(st, week); image = pc.place.art; caption = `Postcard from ${pc.place.name}`; sub = `Week ${week}`; cats = crewCats(st); }
+    if (beat === "seal") { caption = "A guess got sealed"; sub = `Sealed until week ${G.guessWindow(st.k, S.today).reveal}`; image = "capy-plain.png"; }
     if (extra && extra.caption) caption = extra.caption;
     const b = { key, image, caption, sub, summary: caption };
     if (cats) b.cats = cats;
@@ -170,6 +171,7 @@
       return el;
     }
     const cu = catchUp(); if (cu) el.insertBefore(cu, el.querySelector(":scope > .sendbar"));
+    if (MIC_ON.includes(v)) { const g = sealLater(); if (g) el.insertBefore(g, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const m = trailMic(v); if (m) el.insertBefore(m, el.querySelector(":scope > .sendbar")); } // Send stays last
     return el;
   }
@@ -252,8 +254,11 @@
       h("button", { class: "primary", disabled: !d.cat, onclick: () => { d.step = "guess"; render(); } }, "Next"));
   }
 
+  // The month whose guess is open today (month 1 for a new crew), and how to ask for it.
+  const guessWin = () => (S.st ? G.guessWindow(S.st.k, S.today) : { month: 1, reveal: 4, fresh: true });
+
   function guessScreen(starting) {
-    const d = S.draft;
+    const d = S.draft; const win = guessWin();
     const label = () => (ta.value.trim() ? "Seal it and send" : "Send");
     const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, value: d.guess || "", placeholder: "Something you think will happen", oninput: (e) => { d.guess = e.target.value; sendBtn.textContent = label(); } });
     const chips = h("div", { class: "chips" }, C.TRAILHEAD.chips.map((t) => h("button", { onclick: () => { d.guess = t; ta.value = t; sendBtn.textContent = label(); } }, t)));
@@ -263,16 +268,16 @@
         const crewId = G.hash(S.me + S.today + Math.random()).toString(36);
         st = G.newCrew({ crewId, today: S.today, host: S.me, cat: d.cat, name: d.name });
       } else st = G.join(S.st, S.me, { cat: d.cat, name: d.name });
-      if (guess) st = G.seal(st, S.me, guess);
+      if (guess) st = G.seal(st, S.me, guess, win.month);
       await send(st, "trailhead");
     };
     const sendBtn = h("button", { class: "primary", onclick: () => go(ta.value.trim()) }, label());
     return h("section", {},
-      hero("capy-plain.png", "Trailhead", C.TRAILHEAD.q),
+      hero("capy-plain.png", "Trailhead", C.TRAILHEAD.ask(win.fresh, win.reveal)),
       chips, ta, counted(ta, C.TRAILHEAD.limit),
       sendBtn,
       h("button", { class: "ghost", onclick: () => go("") }, "Skip the guess for now"),
-      h("p", { class: "fine" }, "Nobody sees guesses until week 4."));
+      h("p", { class: "fine" }, `Nobody sees guesses until week ${win.reveal}.`));
   }
 
   function fullScreen() {
@@ -280,15 +285,18 @@
       faces(G.crew(S.st)));
   }
 
-  // A small "seal your guess" card for anyone who skipped it, until the reveal.
+  // A small "seal your guess" card on every day's screen for anyone without a guess for the month
+  // that's open: skipped at the Trailhead, joined late, or a new month. Never locked out.
   function sealLater() {
-    const e = mine(); const { week } = beatNow();
-    if (!e || e.th || week >= 4) return null;
-    const d = S.draft;
-    if (!d.sealOpen) return h("button", { class: "ghost", onclick: () => { d.sealOpen = true; render(); } }, "You skipped your trailhead guess. Seal one now");
-    const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, placeholder: "Something you think will happen" });
-    return h("div", { class: "card" }, h("p", { class: "sub" }, C.TRAILHEAD.q), ta,
-      h("button", { class: "primary", onclick: () => { if (ta.value.trim()) send(G.seal(S.st, S.me, ta.value), beatNow().beat === "trailhead" ? "trailhead" : "trail", { caption: "A guess got sealed" }); } }, "Seal it"));
+    if (!inCrew()) return null;
+    const win = guessWin(); const d = S.draft;
+    if (G.guessOf(S.st, S.me, win.month)) return S.sent === "seal" ? h("div", { class: "done" }, `Sealed. Nobody sees it until week ${win.reveal}.`) : null;
+    const label = win.month === 1 ? "You skipped your trailhead guess. Seal one now" : `Seal a guess for weeks ${win.reveal - 3} to ${win.reveal}`;
+    if (!d.sealOpen) return h("button", { class: "ghost", onclick: () => { d.sealOpen = true; render(); } }, label);
+    const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, value: d.guess || "", placeholder: "Something you think will happen", oninput: (e) => { d.guess = e.target.value; } });
+    const chips = h("div", { class: "chips" }, C.TRAILHEAD.chips.map((t) => h("button", { onclick: () => { d.guess = t; ta.value = t; } }, t)));
+    return h("div", { class: "card seal" }, h("p", { class: "sub" }, C.TRAILHEAD.ask(win.fresh, win.reveal)), chips, ta, counted(ta, C.TRAILHEAD.limit),
+      h("button", { class: "primary", onclick: () => { if (ta.value.trim()) send(G.seal(S.st, S.me, ta.value, win.month), "seal"); } }, "Seal it"));
   }
 
   function trailhead() {
@@ -298,7 +306,6 @@
       faces(c, `${joinNames(namesOf(S.st, c))} ${verb(c, "is", "are")} on the trail`),
       c.length < G.MAX_CREW ? h("button", { class: "ghost", onclick: () => post({ type: "text", text: "Join my Stroll Patrol trail! Tap the bubble above to pick a cat." }) }, "Invite the chat to join") : null,
       sent("trailhead", "Sent. Friends join by tapping the bubble."),
-      sealLater(),
       h("div", { class: "card" }, h("b", {}, "The week"), h("p", { class: "sub", style: "margin:6px 0 0" }, "Mon to Wed: one light question. Thu: a photo bounty. Fri: pick where we go. Sat: campfire. Sun: the postcard.")));
   }
 
@@ -315,8 +322,7 @@
       h("div", {}, done.map((p) => h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, p) + ": "), (S.st.p[p].w || {})[week].t))),
       mineT ? sent("trail", "Sent to the chat.") || h("div", { class: "done" }, "You're checked in for this week.")
         : h("div", {}, h("label", { class: "fld" }, "Your answer", inp),
-          h("button", { class: "primary", onclick: () => { if (inp.value.trim()) send(G.trailWord(S.st, S.me, week, inp.value), "trail"); } }, "Check in")),
-      sealLater());
+          h("button", { class: "primary", onclick: () => { if (inp.value.trim()) send(G.trailWord(S.st, S.me, week, inp.value), "trail"); } }, "Check in")));
   }
 
   function bounty() {

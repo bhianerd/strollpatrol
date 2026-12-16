@@ -95,7 +95,7 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Pictures are bundled files** in `web/art/`, loaded from the app bundle, never by URL. A test fails if any picture the game names or shows is missing, which is the check that would have caught the blank-cat bug.
 - **Faces, never counts.** Bubbles and screens name who did something ("Sam and Lee sat by the fire") and never who didn't. A test scans every caption and screen for counts like "2 of 3".
 - **Campfire answers stay hidden until Sunday**, and only answers OK'd for the postcard appear on it. Trailhead guesses stay sealed until week 4.
-- **A skipped trailhead guess can be sealed later** from the trail card, until week 4.
+- **A skipped trailhead guess can be sealed later** from the trail card, until week 4. (Since 0.8.5: from any day's card, and each month has its own guess; see 2026-12-16 below.)
 - **The bounty photo goes in the chat as its own message** (the native photo picker), not inside the link, which can't hold a picture. The word rides in the link.
 - **Once a month, a nudge for a real call.** The week-4 postcard offers "Suggest a call in the chat", which only puts a line in the compose field for the person to send or not.
 - **Everything friends type is shown as text, never HTML** (all screens build elements with textContent; a test feeds a name like `<b>x</b>`).
@@ -184,6 +184,16 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Uploads on GitHub's cloud Mac by default** (this repo is public, so those minutes are free): it runs the existing Cloud Mac workflow with `upload` ticked and no simulator run, and follows it until it's done. That workflow already does What to Test, Friends and beta review and tags the release; the local steps afterwards find them done and only print the link. `--local` uploads from the Mac with native/scripts/archive.sh instead, which needs the tester log key at ~/.stroll-patrol/tester-log-key.
 - **The same script is used in every app** (Daily Doodle, MapTap Chat, Stroll Patrol, Village Paws); only `scripts/release.conf` differs.
 
+## 2026-12-16 · 0.8.5 build 11 · the month's guess stays open
+
+- **What:** anyone without a guess for the month can seal one from any day's card (it used to be only the Trailhead and the Mon to Wed trail card, and only until week 4 began). Each four weeks is a month with its own guess (weeks 1 to 4, 5 to 8, ...), revealed on that month's last postcard. On a reveal Sunday the next month's guess opens, so there is always a guess open and nobody is locked out.
+- **Why:** Abs: "if u havent done the month prediction, you should let the eprson do it, rather than them missing it and not being able to do it". Before this, a friend who only opened Thursday to Sunday, or opened first in week 4, or joined after week 3, could never make one, and from week 5 on there was no new guess at all (week 8 showed month 1's guesses again).
+- **Late guesses:** no score and no "late" tag; a late guess unseals with the others, in keeping with "skipping costs nothing". The ask says "the rest of this month" instead of "the next 4 weeks", and every ask names the week it unseals. A friend who joins late gets the same ask on the join screen.
+- **State:** month 1's guess stays in `th`, so build 9 phones in the same chat still read and reveal it. Months 2+ go in `g: { [month]: guess }`. The link drops guesses of months that have already been revealed (`th` from week 5, `g[m]` once month m is over); worst case is two months of guesses (a reveal Sunday), which a test checks still fits one bubble.
+- **Bubble:** sealing sends its own bubble (key `<crew>.<week>.seal`, "A guess got sealed", "Sealed until week N") instead of renaming the day's bubble.
+- **Checks:** `test/core.test.js` (window per day, reveal per month, trimming, link budget) and `test/web.test.js` (late joiner on a Thursday, a Saturday-only friend, month 2), plus `native/scripts/sim/month.py`, which now seals Mo's guess late on week 3's Thursday, checks the week 4 reveal shows it, and seals a month 2 guess on the reveal Sunday.
+- **Version:** 0.8.5 build 11.
+
 ## 2026-12-16 · Messages on a Mac: a guide app in place of the Messages stub
 
 - **Problem:** Stroll Patrol (and Abs's other iMessage apps) don't show up in Messages on his Mac. Abs: "for these imessage apps, tehy dont work in the macbook message app, should we fix it for all of them?" then "Try Stroll Patrol first".
@@ -191,5 +201,4 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Mac Messages can host iMessage apps (cloud Mac, macOS 15.8):** the iOS-support Messages framework declares the public extension point `com.apple.message-payload-provider`, and Apple's own iMessage apps on the Mac (Game Center, Animoji and user stickers, Business Chat) use it. An unsigned or ad-hoc build can't be installed there to prove ours shows up, so the real check is a TestFlight build on Abs's Mac.
 - **What:** the containing app (target `StrollPatrol`, same bundle id) is now a real app with one screen, `native/MessagesApp/GuideApp.swift`: "Stroll Patrol lives in Messages", three steps and an Open Messages button. No game page or web view, so nobody takes it for the game the way they took Trail Playground. The extension is unchanged. `archive.sh` and the Native build workflow now refuse a launch-prohibited (stub) containing app instead of requiring one.
 - **Trade-off:** a Stroll Patrol icon is back on the iPhone home screen, opening the guide, not the game.
-- **Not yet:** shipping it and turning on Mac in TestFlight for the Friends group wait for Abs's yes. After it ships, check its `computedMinMacOsVersion` before telling friends it works on a Mac. Same change for Daily Doodle and MapTap Chat only after this one is seen working on his Mac.
-
+- **Shipping:** Abs said "yeah ship it" (2026-12-16), as 0.8.6 build 12 after the month's guess build 11. TestFlight already offers both groups' builds on Apple silicon Macs. After it ships, check its `computedMinMacOsVersion` before telling friends it works on a Mac. Same change for Daily Doodle and MapTap Chat only after this one is seen working on his Mac.
