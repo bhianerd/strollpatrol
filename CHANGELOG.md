@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.1 (build 17)
+## 0.9.3 (build 19)
 
 What to Test:
 
@@ -9,6 +9,14 @@ What to Test:
 - Prize cards: on the week 4 postcard, tap "(name)'s guess came true" under a friend's guess (never your own; "Take back came true" undoes it). They win a rare or legendary card, the same on everyone's phone, and a bubble goes to the chat.
 - Your binder: tap "Your binder" under any day's card to see your 50 slots, with cards you've won in color and the rest as "?". Tap a card to see it big.
 - Your own month guess now stays on every day's card after you seal it, so you don't forget it. Only you see it there.
+
+## 0.9.2 (build 18)
+
+What to Test:
+
+- The trail mic keeps your place. Open today's trail, tap "Record a voice stamp", answer the microphone question if it shows, record a few seconds and tap Stop. Your trail and your recording should still be there. Play it back, then tap "Save for Sunday".
+- Close Stroll Patrol and open it again from the apps row (not from a bubble). The trail should be where you left it, not starting over.
+- If anything makes you start over, say so in your feedback and what you tapped just before.
 - Everything else plays as in build 16.
 
 ## 0.9.0 (build 16)

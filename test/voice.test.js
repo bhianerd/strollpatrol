@@ -243,6 +243,46 @@ test("first time in Messages: Record asks to open the Stroll Patrol app for the 
   assert.deepStrictEqual(t.errors, []);
 });
 
+test("Messages opening the same chat again (after the mic question) keeps the trail and the take", async () => {
+  const t = boot();
+  await t.w.SP_PLAY.start({ today: KICK }); await tick();
+  await join(t, 0, "Orange cat", "Sam");
+  await join(t, 1, "Black cat", "Lee");
+  await seat(t, 0);
+  await nextDay(t);
+  const A = t.w.SP_APP, S = A._state, before = JSON.stringify(S.st);
+  await click(t.d, "🎙 Record a voice stamp");
+  await click(t.d, "■ Stop · 0:00 / 0:15");
+  assert.match(text(t.d), /▶ Your stamp · 0:04/);
+  // What the iMessage app does when Messages hands it the chat again with no bubble selected and
+  // nothing saved on the phone yet: same chat, same player, same day.
+  await A.load({ token: "", saved: "", me: S.me, chat: S.chat, today: S.today, mode: "expanded" }); await tick();
+  assert.equal(JSON.stringify(S.st), before, "the trail is still the crew's trail");
+  assert.doesNotMatch(text(t.d), /Pick your cat/);
+  assert.match(text(t.d), /▶ Your stamp · 0:04/, "the take is still there to save");
+  await click(t.d, "Save for Sunday"); await tick();
+  assert.equal(G.voices(S.st, 1).filter((x) => x.pid === S.me).length, 1);
+
+  // A different chat on the same phone starts fresh.
+  await A.load({ token: "", saved: "", me: S.me, chat: "another chat", today: S.today, mode: "expanded" }); await tick();
+  assert.equal(S.st, null);
+  assert.deepStrictEqual(t.errors, []);
+});
+
+test("a crew that only reached this phone in a bubble is kept on the phone right away", async () => {
+  const t = boot();
+  const A = t.w.SP_APP, saves = [];
+  const host = t.w.SP_HOST;
+  t.w.SP_HOST = (m) => { if (m.type === "save") saves.push(m.token); else host(m); };
+  const token = await X.encode(crew());
+  await A.load({ token, saved: "", me: "p2", chat: "c1", today: "2026-12-15", mode: "expanded" }); await tick();
+  assert.equal(saves.length, 1, "opening from a bubble saves this phone's copy");
+  assert.equal((await X.decode(saves[0])).c, "voice123");
+  await A.load({ token, saved: saves[0], me: "p2", chat: "c2", today: "2026-12-15", mode: "expanded" }); await tick();
+  assert.equal(saves.length, 1, "nothing new to save");
+  assert.deepStrictEqual(t.errors, []);
+});
+
 test("a stamp that has expired from iCloud says so and the rest keep playing", async () => {
   const t = boot();
   await t.w.SP_PLAY.start({ today: KICK }); await tick();

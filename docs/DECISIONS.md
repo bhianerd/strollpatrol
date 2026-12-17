@@ -226,7 +226,7 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Numbering:** 0.9.0 build 16, after PR #6 (the month's guess, 0.8.9 build 15). Build 15 still has the guide app, so iPhones on build 11 or older refuse it too; build 16 carries both changes.
 - **Daily Doodle and MapTap Chat:** no Mac change for them.
 
-## 2026-12-17 · 0.9.1 build 17 · prize cards for a guess that came true
+## 2026-12-17 · 0.9.3 build 19 · prize cards for a guess that came true
 
 - **What:** on a reveal postcard (week 4, 8, ...), each unsealed guess has a "(name)'s guess came true" button for every friend but the one who guessed it. One friend saying so is enough, and "Take back came true" undoes it. Each guess that came true gets one prize card: the trail picks the card and the friend who gives it (never the winner) from the crew id, month and winner, so every phone shows the same card. The cards stay on every day's card through the next four weeks.
 - **Why:** Abs: "should we have some prize if the guess is right, like by week four, you select the people who got it right, and u give them a card that is random that says buys you dinner, does you a favor, or something, maybe find some references in online".
@@ -235,16 +235,16 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Watch-outs:** nobody vouches for their own guess; the giver is drawn by the trail, not by the friend who vouched, so vouching never costs the voucher; no money changes hands in the app and nothing is sent to anyone outside the chat. Marking happens on the reveal postcard only, like the reveal itself.
 - **State:** each voucher's own entry gets `y: { [month]: [winner pids] }`, so the per-player merge keeps it, and build 16 phones carry it along untouched. The link keeps `y` through the month after its reveal; a test checks the worst case still fits one bubble.
 - **Checks:** `test/core.test.js` (own guess refused, same card on every phone and after a merge, take back, trimming, every card names both friends), `test/web.test.js` (Sam vouches for Lee on week 4, the bubble, Lee's phone shows the same card, the card on week 6), `native/scripts/sim/month.py` (Juno vouches for Abs on the week 4 postcard).
-- **Version:** 0.9.1 build 17, on top of build 16 (Messages-only), so it keeps the Messages stub.
+- **Version:** 0.9.3 build 19, on top of build 16 (Messages-only), so it keeps the Messages stub.
 
-## 2026-12-17 · 0.9.1 build 17 · your own sealed guess stays in view
+## 2026-12-17 · 0.9.3 build 19 · your own sealed guess stays in view
 
 - **What:** once you seal a month's guess, every day's card shows it back to you ("Your sealed guess", "Only you can see this until week N"). Friends still see nobody's guess until the reveal postcard. Before, the guess showed only for a moment after "Seal it" and then disappeared from your own phone until the reveal.
 - **Why:** Abs: "And also for the prediction, can we persist it so we don't forget what itbwas".
 - **State:** nothing new. The guess was already kept in the link (`th`, `g`) until its reveal; only the screen hid it.
 - **Checks:** `test/web.test.js` (Kit and Sam each see only their own guess before week 4), `native/scripts/sim/month.py` (Mo sees their late guess after switching away and back; Juno sees their own and not Mo's).
 
-## 2026-12-17 · 0.9.1 build 17 · the trail deck: weekly pulls, tiered prizes and a binder
+## 2026-12-17 · 0.9.3 build 19 · the trail deck: weekly pulls, tiered prizes and a binder
 
 - **What:** prize cards grew into a 50-card deck (`C.CARDS`: 30 common, 14 rare, 6 legendary; 41 remote, 9 in person). Each Sunday postcard deals one common card to everyone who stamped that week. A guess that came true draws a rare (75%) or legendary (25%) card. Each friend has a binder with 50 numbered slots; repeats stack.
 - **Why:** Abs, Dec 17: "can they each have a small cute ui, like balatro", "can we ahve it almost like a gacha system?", "well also thigns that are remote tooo", "Add a weekly small pull", "can you make llike 100 different cards, and have it as a collectors log?" / "like a binder i guess" / "or maybe 50 i guess". He approved the card list in the "Stroll Patrol trail deck: 50 cards" doc ("looks good").
@@ -252,3 +252,11 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Gacha limits:** free draws only, one weekly pull each and one card per right guess; no currency, no extra pulls, no streaks. Odds are on the postcard and in the binder.
 - **State:** draws come from a hash of crew id, week or month and winner, so every phone agrees. Each friend's own entry keeps `k` (counts per card, one base-36 digit each, trailing zeros dropped), `kw` and `km` (last week and month put into `k`). A finished week's pull or month's prize goes into `k` the next time that friend sends anything; until then the binder counts it from the link. `k` never trims, and at most 50 characters.
 - **Checks:** `test/core.test.js` (deck shape, pulls the same on every phone, odds over 400 crews, binder claims once and survives trimming, repeats stack), `test/web.test.js` (week 1 pulls, Kit's binder), `native/scripts/sim/month.py` (pulls, binder, prize card dealt, Abs's binder at week 4, with screenshots printed in the log).
+
+## 2026-12-17 · 0.9.2 build 18 · the trail mic keeps your place
+
+- **Problem:** Abs, build 16 on his iPhone: "Ok the mic works but seems to make me start over the trail? It doesn't persist?"
+- **Likely cause (not seen on a phone):** Messages hands the iMessage app the chat again after the microphone question (and after other trips out), and every time it did, the page started from scratch: it dropped the half-done answer, the recorded take and the "sent" note, and rebuilt the trail only from the selected bubble and this phone's saved copy. With no bubble selected and no saved copy, that is an empty trail, so the page offered to start one. The phone's copy was only written when this phone sent a bubble, so a crew that reached the phone only in someone else's bubble wasn't kept.
+- **What:** the iMessage app now passes the chat to the page. When the same chat, player and day open again, the page keeps what's on screen (merged with anything newer from the bubble). A different chat or day starts fresh as before. Opening from a bubble also saves this phone's copy right away.
+- **Checks:** `test/voice.test.js` (reopening the same chat keeps the trail and the take, a different chat starts fresh, a bubble-only crew is saved), and `native/scripts/sim/voice.py`, now in the Cloud Mac "voice" and "all" runs, which reopens the same chat after recording with the real recorder and checks the week, the crew and the take.
+- **Version:** 0.9.2 build 18 (PR 10's prize cards hold 0.9.3 build 19).

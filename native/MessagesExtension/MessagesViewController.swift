@@ -52,6 +52,8 @@ final class MessagesViewController: MSMessagesAppViewController {
         var args: [String: Any] = ["me": Self.playerID(conversation), "today": GameWeb.today(), "mode": mode(presentationStyle)]
         args["token"] = link?.token ?? ""
         args["saved"] = Store.load(chat: Self.chatKey(conversation)) ?? ""
+        // Lets the page tell a second opening of the same chat (after the mic question, say) from a new one.
+        args["chat"] = Self.chatKey(conversation)
         web.call("SP_APP.load", args)
         web.testerOpened()
         if message != nil && presentationStyle == .compact { requestPresentationStyle(.expanded) }
