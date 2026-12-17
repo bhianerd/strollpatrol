@@ -72,7 +72,7 @@
 
   // ---------- state ----------
   const S = { st: null, me: null, chat: null, today: null, mode: "expanded", playground: false, draft: {}, sent: null,
-    mic: { state: "idle" }, playing: null, queue: [], askTester: false, testerName: "" };
+    mic: { state: "idle" }, playing: null, queue: [], askTester: false, testerName: "", binder: false, past: false, dealt: {}, micHint: false };
   const beatNow = () => G.beatOn(S.st.k, S.today);
   const mine = () => (S.st && S.st.p[S.me]) || null;
   const inCrew = () => { const e = mine(); return !!(e && e.c); };
@@ -107,7 +107,7 @@
     const again = !!(S.st && opts.chat && opts.chat === S.chat && opts.me === S.me && opts.today === S.today);
     S.me = opts.me; S.today = opts.today; S.mode = opts.mode || "expanded"; S.playground = !!opts.playground; S.chat = opts.chat || null;
     if (!again) {
-      S.draft = {}; S.sent = null;
+      S.draft = {}; S.sent = null; S.binder = false; S.past = false;
       if (S.mic.state === "recording" || S.playing) voicePost({ type: "stop" });
       S.mic = { state: "idle" }; S.playing = null; S.queue = [];
     }
@@ -126,6 +126,10 @@
 
   async function send(next, beat, extra) {
     const week = G.beatOn(next.k, S.today).week;
+    // An answer from the catch-up goes in marked late, so its line says so.
+    const lateKey = S.draft.catch === beat && catching() ? (CATCH.find((c) => c[0] === beat) || [])[2] : null;
+    if (lateKey) next = G.late(next, S.me, week, lateKey);
+    next = G.claim(next, S.me, week - 1); // finished weeks' pulls and prizes go into your own binder
     S.st = next;
     const full = await K.encode(next);
     let token;
@@ -151,7 +155,9 @@
     } else if (beat === "campfire") { const d = ids("a"); caption = "Campfire"; sub = `${joinNames(namesOf(st, d))} sat by the fire`; }
     let cats;
     if (beat === "postcard") { const pc = G.postcard(st, week); image = pc.place.art; caption = `Postcard from ${pc.place.name}`; sub = `Week ${week}`; cats = crewCats(st); }
-    if (beat === "seal") { caption = "A guess got sealed"; sub = `Sealed until week ${G.guessWindow(st.k, S.today).reveal}`; image = "capy-plain.png"; }
+    if (beat === "cametrue") { const pz = G.prizes(st, G.monthOf(week)).find((x) => extra && x.pid === extra.winner && x.about === (extra.about || null)); caption = pz ? `${pz.name}'s guess came true` : "A guess came true"; sub = pz ? `${C.RARITY[pz.rarity]} card: ${pz.text}` : "On this week's postcard"; image = "capy-plain.png"; }
+    if (beat === "dare") { const dr = G.dares(st, G.monthOf(week)).find((x) => x.pid === S.me); caption = dr ? `${dr.name} swapped their dare` : "A dare got swapped"; sub = dr ? `New dare: ${dr.text}` : "On this week's postcard"; image = "capy-plain.png"; }
+    if (beat === "seal") { caption = "Guesses got sealed"; sub = `Sealed until week ${G.guessWindow(st.k, S.today).reveal}`; image = "capy-plain.png"; }
     if (extra && extra.caption) caption = extra.caption;
     const b = { key, image, caption, sub, summary: caption };
     if (cats) b.cats = cats;
@@ -176,6 +182,8 @@
   const MIC_ON = ["trailhead", "trail", "bounty", "fork", "campfire", "postcard"];
   function screen() {
     if (S.askTester) return testerCard();
+    if (S.binder && inCrew()) return binderView();
+    if (S.past && inCrew()) return pastView();
     const v = view(); const el = SCREENS[v]();
     if (catching()) {
       el.prepend(h("button", { class: "ghost back", onclick: () => { S.draft = {}; S.sent = null; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"));
@@ -183,6 +191,9 @@
     }
     const cu = catchUp(); if (cu) el.insertBefore(cu, el.querySelector(":scope > .sendbar"));
     if (MIC_ON.includes(v)) { const g = sealLater(); if (g) el.insertBefore(g, el.querySelector(":scope > .sendbar")); }
+    if (MIC_ON.includes(v)) { const pz = prizeNote(); if (pz) el.insertBefore(pz, el.querySelector(":scope > .sendbar")); }
+    if (MIC_ON.includes(v)) { const b = binderButton(); if (b) el.insertBefore(b, el.querySelector(":scope > .sendbar")); }
+    if (MIC_ON.includes(v)) { const b = pastButton(); if (b) el.insertBefore(b, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const m = trailMic(v); if (m) el.insertBefore(m, el.querySelector(":scope > .sendbar")); } // Send stays last
     return el;
   }
@@ -268,26 +279,43 @@
   // The month whose guess is open today (month 1 for a new crew), and how to ask for it.
   const guessWin = () => (S.st ? G.guessWindow(S.st.k, S.today) : { month: 1, reveal: 4, fresh: true });
 
+  // One short box per friend, filled from the draft so a re-render keeps what's typed. Any box can stay empty.
+  function guessBoxes(friends, onType) {
+    const d = S.draft; d.guesses = d.guesses || {};
+    return friends.map((pid) => {
+      const ta = h("textarea", { class: "about-guess", rows: 2, maxLength: C.TRAILHEAD.limit, value: d.guesses[pid] || "", placeholder: `Your guess about ${G.nameOf(S.st, pid)}`,
+        oninput: (e) => { d.guesses[pid] = e.target.value; if (onType) onType(); } });
+      return h("label", { class: "fld guessfld" }, `About ${G.nameOf(S.st, pid)}`, ta, counted(ta, C.TRAILHEAD.limit));
+    });
+  }
+  const typedGuesses = (friends) => { const g = S.draft.guesses || {}; const out = {}; friends.forEach((pid) => { if ((g[pid] || "").trim()) out[pid] = g[pid]; }); return out; };
+
   function guessScreen(starting) {
     const d = S.draft; const win = guessWin();
-    const label = () => (ta.value.trim() ? "Seal it and send" : "Send");
-    const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, value: d.guess || "", placeholder: "Type any guess you like", oninput: (e) => { d.guess = e.target.value; sendBtn.textContent = label(); } });
-    const go = async (guess) => {
+    const friends = starting || !S.st ? [] : G.crew(S.st).filter((x) => x !== S.me);
+    const label = () => (Object.keys(typedGuesses(friends)).length ? "Seal them and send" : "Send");
+    const go = async (withGuesses) => {
       let st;
       if (starting) {
         const crewId = G.hash(S.me + S.today + Math.random()).toString(36);
         st = G.newCrew({ crewId, today: S.today, host: S.me, cat: d.cat, name: d.name });
       } else st = G.join(S.st, S.me, { cat: d.cat, name: d.name });
-      if (guess) st = G.seal(st, S.me, guess, win.month);
+      const g = withGuesses ? typedGuesses(friends) : {};
+      if (Object.keys(g).length) st = G.sealAbout(st, S.me, win.month, g);
       await send(st, "trailhead");
     };
-    const sendBtn = h("button", { class: "primary", onclick: () => go(ta.value.trim()) }, label());
+    const sendBtn = h("button", { class: "primary", onclick: () => go(true) }, label());
+    if (!friends.length) {
+      return h("section", {},
+        hero("capy-plain.png", "Trailhead", `Once friends join, everyone makes one guess about each friend, sealed until week ${win.reveal}.`),
+        h("button", { class: "primary", onclick: () => go(false) }, starting ? "Start the trail" : "Send"));
+    }
     return h("section", {},
       hero("capy-plain.png", "Trailhead", C.TRAILHEAD.ask(win.fresh, win.reveal)),
       h("p", { class: "fine eg" }, C.TRAILHEAD.eg),
-      ta, counted(ta, C.TRAILHEAD.limit),
+      guessBoxes(friends, () => { sendBtn.textContent = label(); }),
       sendBtn,
-      h("button", { class: "ghost", onclick: () => go("") }, "Skip the guess for now"),
+      h("button", { class: "ghost", onclick: () => go(false) }, "Skip the guesses for now"),
       h("p", { class: "fine" }, `Nobody sees guesses until week ${win.reveal}.`));
   }
 
@@ -296,17 +324,36 @@
       faces(G.crew(S.st)));
   }
 
-  // A small "seal your guess" card on every day's screen for anyone without a guess for the month
-  // that's open: skipped at the Trailhead, joined late, or a new month. Never locked out.
+  // Your own sealed guesses stay on every day's screen until the reveal, so you don't forget them.
+  // Only you see them; friends see them on the reveal postcard.
+  function yourGuesses(mine, legacy, reveal) {
+    const lines = Object.entries(mine).map(([a, g]) => h("p", {}, h("b", {}, `About ${G.nameOf(S.st, a)}: `), g));
+    if (legacy) lines.push(h("p", {}, legacy));
+    return h("div", { class: "card yourguess" }, h("b", {}, lines.length > 1 ? "Your sealed guesses" : "Your sealed guess"), lines,
+      h("p", { class: "fine" }, lines.length > 1
+        ? (S.sent === "seal" ? `Sealed. Nobody else sees them until week ${reveal}.` : `Only you can see these until week ${reveal}.`)
+        : (S.sent === "seal" ? `Sealed. Nobody else sees it until week ${reveal}.` : `Only you can see this until week ${reveal}.`)));
+  }
+
+  // On every day's screen: your sealed guesses, and a way to guess about any friend you haven't yet
+  // (skipped at the Trailhead, joined late, a friend who joined after you, or a new month). Never locked out.
   function sealLater() {
     if (!inCrew()) return null;
     const win = guessWin(); const d = S.draft;
-    if (G.guessOf(S.st, S.me, win.month)) return S.sent === "seal" ? h("div", { class: "done" }, `Sealed. Nobody sees it until week ${win.reveal}.`) : null;
-    const label = win.month === 1 ? "You skipped your trailhead guess. Seal one now" : `Seal a guess for weeks ${win.reveal - 3} to ${win.reveal}`;
-    if (!d.sealOpen) return h("button", { class: "ghost", onclick: () => { d.sealOpen = true; render(); } }, label);
-    const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, value: d.guess || "", placeholder: "Type any guess you like", oninput: (e) => { d.guess = e.target.value; } });
-    return h("div", { class: "card seal" }, h("p", { class: "sub" }, C.TRAILHEAD.ask(win.fresh, win.reveal)), h("p", { class: "fine eg" }, C.TRAILHEAD.eg), ta, counted(ta, C.TRAILHEAD.limit),
-      h("button", { class: "primary", onclick: () => { if (ta.value.trim()) send(G.seal(S.st, S.me, ta.value, win.month), "seal"); } }, "Seal it"));
+    const mine = G.aboutOf(S.st, S.me, win.month); const legacy = G.guessOf(S.st, S.me, win.month);
+    const missing = G.crew(S.st).filter((x) => x !== S.me && !mine[x]);
+    const parts = [];
+    if (Object.keys(mine).length || legacy) parts.push(yourGuesses(mine, legacy, win.reveal));
+    if (missing.length) {
+      const any = Object.keys(mine).length || legacy;
+      const label = any ? `Add a guess about ${joinNames(namesOf(S.st, missing))}`
+        : win.month === 1 ? `Make your guesses about ${joinNames(namesOf(S.st, missing))}` : `Seal guesses for weeks ${win.reveal - 3} to ${win.reveal}`;
+      if (!d.sealOpen) parts.push(h("button", { class: "ghost sealopen", onclick: () => { d.sealOpen = true; render(); } }, label));
+      else parts.push(h("div", { class: "card seal" }, h("p", { class: "sub" }, C.TRAILHEAD.ask(win.fresh, win.reveal)), h("p", { class: "fine eg" }, C.TRAILHEAD.eg),
+        guessBoxes(missing),
+        h("button", { class: "primary", onclick: () => { const g = typedGuesses(missing); if (Object.keys(g).length) send(G.sealAbout(S.st, S.me, win.month, g), "seal"); } }, "Seal them")));
+    }
+    return parts.length ? h("div", { class: "guesses" }, parts) : null;
   }
 
   function trailhead() {
@@ -319,6 +366,11 @@
       h("div", { class: "card" }, h("b", {}, "The week"), h("p", { class: "sub", style: "margin:6px 0 0" }, "Mon to Wed: one light question. Thu: a photo bounty. Fri: pick where we go. Sat: campfire. Sun: the postcard.")));
   }
 
+  // A friend's line on a step's card, marked late when it came in from the catch-up.
+  function lineOf(pid, week, key, text) {
+    return h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, pid) + ": "), text, G.isLate(S.st, pid, week, key) ? h("span", { class: "late" }, "late") : null);
+  }
+
   function sent(beat, text) { return S.sent === beat ? h("div", { class: "done" }, text) : null; }
 
   function trail() {
@@ -329,7 +381,7 @@
     const inp = h("input", { type: "text", maxLength: 60, value: S.draft.t || "", placeholder: "A word or a line", oninput: (e) => { S.draft.t = e.target.value; } });
     return h("section", {},
       hero("capy-postcard-svg.png", "On the trail", q, tag, cls),
-      h("div", {}, done.map((p) => h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, p) + ": "), (S.st.p[p].w || {})[week].t))),
+      h("div", {}, done.map((p) => lineOf(p, week, "t", (S.st.p[p].w || {})[week].t))),
       mineT ? sent("trail", "Sent to the chat.") || h("div", { class: "done" }, "You're checked in for this week.")
         : h("div", {}, h("label", { class: "fld" }, "Your answer", inp),
           h("button", { class: "primary", onclick: () => { if (inp.value.trim()) send(G.trailWord(S.st, S.me, week, inp.value), "trail"); } }, "Check in")));
@@ -343,7 +395,7 @@
     return h("section", {},
       hero("react-cat-tux-happy.png", C.BOUNTY.title, C.BOUNTY.ask, tag, cls),
       faces(done, `${joinNames(namesOf(S.st, done))} found something`),
-      h("div", {}, done.map((p) => h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, p) + ": "), (S.st.p[p].w || {})[week].b))),
+      h("div", {}, done.map((p) => lineOf(p, week, "b", (S.st.p[p].w || {})[week].b))),
       my ? sent("bounty", "Sent. Your photo goes in the chat as its own message.") || h("div", { class: "done" }, "Your bounty is in.")
         : h("div", {},
           h("button", { class: "photo" + (d.photo ? " got" : ""), onclick: () => { d.photo = true; post({ type: "photo" }); render(); } }, d.photo ? "Photo added to the chat ✓" : "📷 Add a photo"),
@@ -366,7 +418,7 @@
       hero("capy-lantern-svg.png", C.FORK.title, C.FORK.q, tag, cls),
       votes,
       my.f == null ? h("p", { class: "fine" }, "A tie gets settled by a coin the whole crew shares.") : null,
-      h("div", {}, ups.map((p) => h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, p) + ": "), (S.st.p[p].w || {})[week].u))),
+      h("div", {}, ups.map((p) => lineOf(p, week, "f", (S.st.p[p].w || {})[week].u))),
       my.f != null && !my.u ? h("div", { class: "card" }, h("p", { class: "sub" }, C.FORK.uphill), up,
         h("button", { class: "primary", onclick: () => { if (up.value.trim()) send(G.uphill(S.st, S.me, week, up.value), "fork"); } }, "Add it")) : null,
       sent("fork", "Your pick is in the chat."));
@@ -400,9 +452,13 @@
     const r = G.forkResult(S.st, week); const p = pc.place;
     const rows = [];
     rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week at " + p.name), h("p", {}, r.votes[0] + r.votes[1] ? `Picked on Friday by ${joinNames(namesOf(S.st, r.faces[r.win]))}${r.tie ? ", after a coin toss" : ""}.` : "The trail picked this one.")));
-    if (pc.words.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Thursday words"), h("p", {}, pc.words.map((w) => `${G.nameOf(S.st, w.pid)}: ${w.word}`).join(" · "))));
-    pc.lines.forEach((l) => rows.push(h("div", { class: "pbrow" }, h("b", {}, l.name), h("p", { class: "fine", style: "text-align:left" }, l.q), h("p", { class: "quote" }, l.text))));
-    if (pc.reveal) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Trailhead guesses, unsealed"), pc.reveal.length ? pc.reveal.map((g) => h("p", {}, `${g.name}: ${g.guess}`)) : h("p", {}, "Nobody sealed a guess this time.")));
+    if (pc.words.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Thursday words"), h("p", {}, pc.words.map((w) => `${G.nameOf(S.st, w.pid)}: ${w.word}${G.isLate(S.st, w.pid, week, "b") ? " (late)" : ""}`).join(" · "))));
+    pc.lines.forEach((l) => rows.push(h("div", { class: "pbrow" }, h("b", {}, l.name, G.isLate(S.st, l.pid, week, "a") ? h("span", { class: "late" }, "late") : null), h("p", { class: "fine", style: "text-align:left" }, l.q), h("p", { class: "quote" }, l.text))));
+    const pl = G.pulls(S.st, week);
+    if (pl.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week's pulls"),
+      h("p", { class: "fine", style: "text-align:left" }, "Everyone who stamped this week pulls one common card."),
+      h("div", { class: "deal-row" }, pl.map((x) => pcard(x, { key: `pull.${week}.${x.pid}`, who: `For ${x.name}` })))));
+    if (pc.reveal) rows.push(revealRow(pc, week));
     if (pc.voices.length) rows.push(voiceRow(pc.voices));
     if (pc.stamped.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Stamped by"), faces(pc.stamped)));
     return h("section", { class: "pc" },
@@ -418,6 +474,197 @@
         sent("postcard", "Postcard sent.") || h("button", { class: "primary", onclick: () => send(S.st, "postcard") }, "Send the postcard to the chat")));
   }
 
+  // The month's guesses, unsealed person by person. Friends say which ones came true (never their own),
+  // and each one that did wins a card the friend it was about owes. Anyone whose guesses all missed
+  // draws one dare, and can swap it once.
+  const nm = (pid) => (pid === S.me ? "You" : G.nameOf(S.st, pid));
+  function revealRow(pc, week) {
+    const m = G.monthOf(week);
+    const won = G.prizes(S.st, m);
+    const vouch = (g, on) => send(G.cameTrue(S.st, S.me, m, g.pid, on, g.about), "cametrue", { winner: g.pid, about: g.about });
+    const guess = (g) => {
+      const by = G.vouchers(S.st, m, g.pid, g.about);
+      const mine = by.includes(S.me);
+      const prize = won.find((x) => x.pid === g.pid && x.about === g.about);
+      return h("div", { class: "guess" + (prize ? " came" : "") },
+        h("p", {}, `${nm(g.pid)}: ${g.guess}`),
+        prize ? h("p", { class: "vouched" }, `Came true, says ${joinNames(by.map(nm))}`) : null,
+        prize ? h("div", { class: "prize" }, pcard(prize, { key: `prize.${m}.${prize.pid}.${prize.about || ""}`, who: `For ${nm(prize.pid)}` })) : null,
+        g.pid === S.me ? null
+          : mine ? h("button", { class: "ghost small", onclick: () => vouch(g, false) }, "Take back came true")
+          : h("button", { class: "ghost small", onclick: () => vouch(g, true) }, `${g.name}'s guess came true`));
+    };
+    const person = (p) => h("div", { class: "about" }, h("p", { class: "abouthd" }, p.about === S.me ? "About you" : p.about ? `About ${p.name}` : "About the crew"), p.guesses.map(guess));
+    const rows = [h("b", {}, "Trailhead guesses, unsealed")];
+    if (!pc.reveal.length) rows.push(h("p", {}, "Nobody sealed a guess this time."));
+    else rows.push(h("p", { class: "fine", style: "text-align:left" }, `Did one come true? Tap it, and the friend it's about owes the guesser a card: rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%. If all your guesses miss, you draw one dare.`),
+      ...pc.reveal.map(person));
+    const dr = G.dares(S.st, m);
+    if (dr.length) rows.push(h("div", { class: "dares" }, h("p", { class: "abouthd" }, "Dares"),
+      h("p", { class: "fine", style: "text-align:left" }, "One each for anyone whose guesses all missed. A guess that comes true cancels it, and you can swap yours once."),
+      h("div", { class: "deal-row" }, dr.map((x) => dcard(x, { key: `dare.${m}.${x.pid}.${x.dare}`, who: `For ${nm(x.pid)}` }))),
+      dr.some((x) => x.pid === S.me && !x.swapped) ? h("button", { class: "ghost small", onclick: () => send(G.swapDare(S.st, S.me, m), "dare") }, "Swap my dare (once)") : null));
+    return h("div", { class: "pbrow" }, rows);
+  }
+
+  // The month after a reveal: the month's cards and dares stay on every day's screen until they've had a month to happen.
+  function prizeNote() {
+    if (!inCrew()) return null;
+    const { week } = beatNow();
+    const last = G.monthOf(week) - 1;
+    if (last < 1) return null;
+    const won = G.prizes(S.st, last); const dr = G.dares(S.st, last);
+    if (!won.length && !dr.length) return null;
+    return h("div", { class: "card prizes" }, h("b", {}, `Owed from weeks ${last * 4 - 3} to ${last * 4}`),
+      won.map((x) => h("p", {}, h("span", { class: "rar r-" + x.rarity }, `${x.icon} ${C.RARITY[x.rarity]}`), " ", G.lineFor(x, S.me))),
+      dr.map((x) => h("p", {}, h("span", { class: "rar r-d" }, `${x.icon} Dare`), " ", `${nm(x.pid)}: ${x.text}`)));
+  }
+
+  // ---------- the trail deck ----------
+  // One card: a chunky sticker-style card in its rarity's color. The first time a draw shows on this
+  // phone it's dealt face down, shakes and glows in its rarity color, then flips; after that it just sits.
+  const tilt = (n) => ((n * 37) % 7) - 3; // a small, steady lean per card, -3 to 3 degrees
+  // The trading card: name plate and rarity gem, the card's scene, its tags, a joke and who owes whom.
+  // Common is matte, rare has a holo sheen over the scene, legendary a foil over the whole card with
+  // sparkles, and a dare its own purple and red foil. An alt-art legendary uses its second picture.
+  const GEM = { c: "●", r: "◆", l: "★" };
+  function tcard(k) {
+    const art = h("div", { class: "art" },
+      h("img", { class: "scene", src: `art/cards/${k.art}.svg`, alt: "", onerror: (e) => { e.target.replaceWith(h("div", { class: "artic" }, k.icon)); } }),
+      k.cls === "d" ? h("div", { class: "glitch" }) : null, h("div", { class: "holo" }), h("div", { class: "glare" }));
+    return h("div", { class: `face tc ${k.cls}${k.star ? " alt" : ""}` },
+      h("div", { class: "frame" },
+        h("div", { class: "plate" },
+          h("span", { class: "gem" }, k.cls === "d" ? h("img", { src: "art/cards/paw.svg", alt: "" }) : GEM[k.cls]),
+          h("b", {}, k.title), h("span", { class: "no" }, k.no)),
+        art,
+        h("div", { class: "tags" }, h("span", { class: "pill" }, k.pill), h("span", { class: "tier" }, k.tier)),
+        k.joke ? h("p", { class: "joke" }, k.joke) : null,
+        k.owe ? h("p", { class: "owe" }, k.owe) : null,
+        h("div", { class: "foot" }, k.foot)),
+      h("div", { class: "foil" }), h("div", { class: "glare" }),
+      k.cls === "l" ? [[12, 18, 0], [78, 9, .9], [86, 58, 1.7], [8, 70, 2.2]].map(([x, y, d]) => h("i", { class: "sp", style: `left:${x}%;top:${y}%;animation-delay:${d}s` })) : null);
+  }
+  function dealt(cls, k, o, tiltBy) {
+    const fresh = o.key && !S.dealt[o.key]; if (o.key) S.dealt[o.key] = true;
+    return h("div", { class: `pcard r-${cls}${cls === "d" ? " dare" : ""}${fresh ? " deal" : ""}`, style: `--tilt:${tilt(tiltBy)}deg` },
+      h("div", { class: "in" }, tcard(k), h("div", { class: "back", "aria-hidden": "true" })),
+      o.who ? h("div", { class: "who" }, o.who) : null);
+  }
+  function pcard(x, o = {}) {
+    const c = G.cardNo(x.card);
+    return dealt(c.r, {
+      cls: c.r, title: c.t, no: "#" + c.n, art: `card-${c.n}${x.alt ? "b" : ""}`, icon: c.i, star: !!x.alt,
+      pill: `${c.i} ${c.m === "remote" ? "Remote" : "In person"}`, tier: x.alt ? "★ Alt art" : C.RARITY[c.r],
+      joke: c.j, owe: x.owed ? G.lineFor(x, S.me) : C.owes("A friend", "you", c.o), foot: `Stroll Patrol · ${c.n} / ${C.CARDS.length}`,
+    }, o, c.n);
+  }
+
+  // A dare: the same card in the dare frame, with no number in the binder (dares aren't collected).
+  function dcard(x, o = {}) {
+    const d = C.DARES[x.dare - 1] || {};
+    return dealt("d", {
+      cls: "d", title: x.title, no: "Dare " + x.dare, art: `dare-${x.dare}`, icon: x.icon,
+      pill: `${x.icon} Dare`, tier: x.swapped ? "Swapped" : "Swap once", joke: d.j, owe: x.text,
+      foot: `Stroll Patrol · Dare ${x.dare} / ${C.DARES.length}`,
+    }, o, x.dare + 3);
+  }
+
+  // Which week's pull is the newest one out: this week's on its Sunday, otherwise last week's.
+  const pulledUpTo = () => { const { week, beat } = beatNow(); return beat === "postcard" ? week : week - 1; };
+  const binderCounts = () => G.binder(S.st, S.me, pulledUpTo());
+  function binderButton() {
+    if (!inCrew()) return null;
+    const got = binderCounts().filter((x) => x > 0).length;
+    return h("button", { class: "ghost binderbtn", onclick: () => { S.binder = true; S.draft = {}; render(); root.scrollTo && root.scrollTo(0, 0); } },
+      `📒 Your binder · ${got}/${C.CARDS.length}`);
+  }
+  // The binder: 50 numbered slots. Cards you've won in color (a repeat shows x2), the rest as a "?" in
+  // their rarity's color. Tap a card to see it big.
+  function binderView() {
+    const n = binderCounts(); const alt = n.alt || []; const got = n.filter((x) => x > 0).length;
+    const tier = (r) => { const all = C.CARDS.filter((c) => c.r === r); return `${C.RARITY[r]} ${all.filter((c) => n[c.n - 1]).length}/${all.length}`; };
+    const pick = S.draft.card && n[S.draft.card - 1] ? G.cardNo(S.draft.card) : null;
+    const pickAlt = pick && S.draft.alt && alt[pick.n - 1] > 0;
+    const stars = alt.filter((x) => x > 0).length;
+    return h("section", { class: "binder" },
+      h("button", { class: "ghost back", onclick: () => { S.binder = false; S.draft = {}; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"),
+      h("h2", {}, "Your binder"),
+      h("p", { class: "sub" }, `${got} of ${C.CARDS.length} cards · ${["c", "r", "l"].map(tier).join(" · ")}${stars ? ` · ★ ${stars} alt art` : ""}`),
+      pick ? h("div", { class: "pick" }, pcard({ card: pick.n, alt: pickAlt }),
+        h("p", { class: "fine" }, (n[pick.n - 1] > 1 ? `You've won this ${n[pick.n - 1]} times.` : "You've won this once.") + (alt[pick.n - 1] ? ` ${alt[pick.n - 1] > 1 ? `${alt[pick.n - 1]} came` : "One came"} as the alt art.` : "")),
+        alt[pick.n - 1] ? h("button", { class: "ghost", onclick: () => { S.draft.alt = !S.draft.alt; render(); } }, pickAlt ? "See the first picture" : "★ See the alt art") : null) : null,
+      h("div", { class: "slots" }, C.CARDS.map((c) => {
+        const k = n[c.n - 1]; const a = alt[c.n - 1] > 0;
+        return k ? h("button", { class: `slot have r-${c.r}${a ? " alt" : ""}`, "aria-label": `#${c.n} ${c.t}`, onclick: () => { S.draft.card = c.n; S.draft.alt = a; render(); root.scrollTo && root.scrollTo(0, 0); } },
+          h("span", { class: "thumb" }, h("img", { src: `art/cards/card-${c.n}${a ? "b" : ""}.svg`, alt: "", onerror: (e) => { e.target.replaceWith(c.i); } })),
+          h("span", { class: "no" }, "#" + c.n), h("span", { class: "nm" }, c.t), k > 1 ? h("span", { class: "x" }, "x" + k) : null, a ? h("span", { class: "star" }, "★") : null)
+          : h("div", { class: `slot empty r-${c.r}` }, h("span", { class: "no" }, "#" + c.n), h("span", { class: "ic" }, "?"), h("span", { class: "nm" }, C.RARITY[c.r]));
+      })),
+      h("p", { class: "fine" }, `Sunday postcards: one common card for everyone who stamped that week. A guess that came true: a card the friend it was about owes you, rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%. A legendary sometimes comes as its alt art, starred ★.`));
+  }
+
+  // ---------- looking back ----------
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const shortDate = (d) => `${WEEKDAYS[G.weekday(d)]} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
+  function pastButton() {
+    if (!inCrew()) return null;
+    const { week, beat } = beatNow();
+    if (week === 1 && beat === "trailhead") return null;
+    return h("button", { class: "ghost pastbtn", onclick: () => { S.past = true; S.draft = {}; render(); root.scrollTo && root.scrollTo(0, 0); } }, "🗓 Look back at past days");
+  }
+  // Every week this phone has seen, newest first, each day in order: what you and your friends said,
+  // how the votes went and who left a voice stamp. Read only. Campfire lines and voice stamps open
+  // with the week's postcard, as on the trail; until then only faces show.
+  function pastView() {
+    const { week: now } = beatNow();
+    const weeks = []; for (let w = now; w >= 1; w--) weeks.push(w);
+    return h("section", { class: "past" },
+      h("button", { class: "ghost back", onclick: () => { S.past = false; S.draft = {}; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"),
+      h("h2", {}, "Past days"),
+      h("p", { class: "sub" }, "What the crew said on each day of the trail, newest week first."),
+      weeks.map(pastWeek));
+  }
+  function pastWeek(w) {
+    const st = S.st; const { week: now, beat } = beatNow();
+    const sunday = G.addDays(G.firstSunday(st.k), 7 * (w - 1));
+    const out = w < now || beat === "postcard"; // this week's postcard is out
+    const a = G.answers(st, w);
+    const voices = G.voices(st, w);
+    const open = w === now ? missed().map((m) => m.beat) : [];
+    const day = (label, first, last, kids, beatId, dayVoices) => {
+      if (last <= st.k || first > S.today) return null;
+      const body = kids.filter(Boolean);
+      const vs = dayVoices || [];
+      if (vs.length) body.push(out ? voiceRow(vs) : faces([...new Set(vs.map((x) => x.pid))], `${joinNames(namesOf(st, [...new Set(vs.map((x) => x.pid))]))} left a voice stamp, sealed until Sunday`));
+      if (!body.length) body.push(h("p", { class: "fine", style: "text-align:left" }, "Nobody stopped here."));
+      if (open.includes(beatId)) body.push(h("button", { class: "ghost", onclick: () => { S.past = false; S.draft = { catch: beatId }; S.sent = null; render(); root.scrollTo && root.scrollTo(0, 0); } }, "You can still answer this one"));
+      const range = first === last ? shortDate(first) : `${shortDate(first)} to ${shortDate(last)}`;
+      return h("div", { class: "pday" }, h("div", { class: "pdh" }, h("b", {}, label), h("span", {}, range)), body);
+    };
+    const linesFor = (key, fmt) => a.filter((x) => x[key] != null && x[key] !== "").map((x) => lineOf(x.pid, w, key, fmt ? fmt(x) : x[key]));
+    const inDays = (d0, d1) => voices.filter((x) => x.date >= d0 && x.date <= d1);
+    const checkFirst = w === 1 ? G.addDays(st.k, 1) : G.addDays(sunday, -6);
+    const fr = G.forkResult(st, w); const pl = fr.places.map((id) => C.PLACES.find((p) => p.id === id));
+    const mineA = (((st.p[S.me] || {}).w || {})[w] || {});
+    const pc = out ? G.postcard(st, w) : null;
+    const pulls = out ? G.pulls(st, w) : [];
+    const sat = G.addDays(sunday, -1);
+    return h("div", { class: "card pweek" },
+      h("div", { class: "pwh" }, h("b", {}, `Week ${w}`), w === now ? h("span", { class: "tag" }, "This week") : null),
+      day("Check-in", checkFirst, G.addDays(sunday, -4), [h("p", { class: "fine", style: "text-align:left" }, C.TRAIL_QS[(w - 1) % C.TRAIL_QS.length]), ...linesFor("t")], "trail", inDays(w === 1 ? st.k : checkFirst, G.addDays(sunday, -4))),
+      day("Photo bounty", G.addDays(sunday, -3), G.addDays(sunday, -3), linesFor("b"), "bounty", inDays(G.addDays(sunday, -3), G.addDays(sunday, -3))),
+      day("Fork in the trail", G.addDays(sunday, -2), G.addDays(sunday, -2),
+        [...linesFor("f", (x) => `picked ${pl[x.f] ? pl[x.f].name : "a way"}`), ...a.filter((x) => x.u).map((x) => lineOf(x.pid, w, "f", x.u))], "fork", inDays(G.addDays(sunday, -2), G.addDays(sunday, -2))),
+      day("Campfire", sat, sat,
+        out ? [...pc.lines.map((l) => lineOf(l.pid, w, "a", l.text)), mineA.a && !mineA.ok ? h("p", { class: "fine", style: "text-align:left" }, `Yours, just for you: ${mineA.a}`) : null]
+          : [faces(G.who(st, w, "a"), `${joinNames(namesOf(st, G.who(st, w, "a")))} sat by the fire`), mineA.a ? lineOf(S.me, w, "a", mineA.a) : null], "campfire", inDays(sat, sat)),
+      day("Postcard", sunday, sunday, out ? [
+        h("p", { class: "fine", style: "text-align:left" }, `Postcard from ${pc.place.name}.`),
+        pulls.length ? h("p", { class: "fine", style: "text-align:left" }, "Pulls: " + pulls.map((x) => `${x.pid === S.me ? "you" : x.name}, ${G.cardNo(x.card).t}`).join(" · ")) : null,
+        pc.stamped.length ? faces(pc.stamped, `Stamped by ${joinNames(namesOf(st, pc.stamped))}`) : null] : [], "postcard", inDays(sunday, sunday)));
+  }
+
   // ---------- voice stamps ----------
   const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const DAYNAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
@@ -431,6 +678,12 @@
 
   // The trail mic: under every day's card. Record up to VOICE_MAX seconds, hear it back, save it for
   // Sunday. Others' stamps stay sealed until the postcard; the card only shows faces of who left one.
+  // The trail mic explains itself once per phone; "Got it" puts the hint away for good.
+  function micHintSeen(set) {
+    try { if (set) root.localStorage.setItem("sp.michint", "1"); else if (root.localStorage.getItem("sp.michint")) return true; } catch (e) { /* no storage: keep it for this session */ }
+    if (set) S.micHint = true;
+    return S.micHint;
+  }
   function trailMic(v) {
     const { week } = beatNow();
     const today = G.dayNo(S.st.k, S.today);
@@ -439,7 +692,12 @@
     const others = [...new Set(all.map((x) => x.pid))];
     const m = S.mic;
     const kids = [h("div", { class: "michead" }, h("b", {}, "🎙 Trail mic"),
-      h("span", {}, v === "postcard" ? "Add one for this postcard" : "Say hi to the crew. It plays on Sunday's postcard."))];
+      h("span", {}, v === "postcard" ? "Leave a voice stamp on this postcard. Your crew hears it when they open it." : "Leave a voice stamp. Your crew hears it on Sunday's postcard."))];
+    if (!micHintSeen()) {
+      kids.push(h("div", { class: "michint" },
+        h("p", {}, "New here? Record up to 15 seconds about your day: a hello, a sound from your walk, anything. It stays sealed until Sunday. Then the whole crew can play it on the postcard."),
+        h("button", { class: "ghost", onclick: () => { micHintSeen(true); render(); } }, "Got it")));
+    }
     if (others.length && v !== "postcard") kids.push(faces(others, `${joinNames(namesOf(S.st, others))} left ${verb(others, "a stamp", "stamps")} for Sunday`));
 
     if (m.state === "recording") {
@@ -556,6 +814,29 @@
   function toast(text) {
     const t = root.document.getElementById("toast"); if (!t) return;
     t.textContent = text; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600);
+  }
+
+  // Foil follows a finger dragged across a rare, legendary or dare card, and the phone's tilt where the
+  // web view passes it on. Without either the foil drifts by itself.
+  function tiltCard(c, x, y, lean) {
+    c.classList.add("live");
+    c.style.setProperty("--mx", (x * 100).toFixed(1) + "%"); c.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+    if (lean) { c.style.setProperty("--ry", ((x - 0.5) * 16).toFixed(1) + "deg"); c.style.setProperty("--rx", ((0.5 - y) * 16).toFixed(1) + "deg"); }
+  }
+  if (root.document && root.addEventListener) {
+    const shiny = (e) => e.target && e.target.closest && e.target.closest(".tc.r,.tc.l,.tc.d");
+    root.document.addEventListener("pointermove", (e) => {
+      const c = shiny(e); if (!c) return;
+      const r = c.getBoundingClientRect(); if (!r.width) return;
+      tiltCard(c, Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)), true);
+    });
+    const settle = (e) => { const c = shiny(e); if (c) { c.style.setProperty("--rx", "0deg"); c.style.setProperty("--ry", "0deg"); } };
+    root.document.addEventListener("pointerup", settle); root.document.addEventListener("pointercancel", settle);
+    root.addEventListener("deviceorientation", (e) => {
+      if (e.gamma == null) return;
+      const x = Math.max(0, Math.min(1, 0.5 + e.gamma / 60)), y = Math.max(0, Math.min(1, 0.5 + (e.beta - 45) / 60));
+      root.document.querySelectorAll(".tc.r,.tc.l,.tc.d").forEach((c) => tiltCard(c, x, y, false));
+    });
   }
 
   const api = { load, setMode, view, joinNames, bubbleFor, voice, tester, _state: S };

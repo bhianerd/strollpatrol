@@ -164,7 +164,7 @@ test("Sunday postcard: chosen place, only OK'd Campfire lines, week-4 reveal", (
   assert.deepEqual(pc.stamped.sort(), ["p1", "p2"]);
   assert.equal(pc.reveal, null);
   const w4 = G.postcard(st, 4);
-  assert.deepEqual(w4.reveal, [{ pid: "p2", name: "Lee", guess: "We actually do a call" }]);
+  assert.deepEqual(w4.reveal, [{ about: null, name: null, guesses: [{ pid: "p2", about: null, guess: "We actually do a call", name: "Lee" }] }]);
 });
 
 test("merge: two friends answering from the same bubble lose nothing", () => {
@@ -257,13 +257,14 @@ test("a late guess reveals with the month it was sealed for, and each month reve
   st = G.seal(st, "p1", "We actually do a call"); // at the Trailhead
   st = G.seal(st, "p2", "Someone visits someone", G.guessWindow(SUN, G.addDays(SUN, 27)).month); // late: week 4 Saturday
   assert.deepEqual(G.sealed(st), ["p1", "p2"]);
-  assert.deepEqual(G.postcard(st, 4).reveal.map((g) => g.guess), ["We actually do a call", "Someone visits someone"]);
+  const guesses = (w) => G.postcard(st, w).reveal.flatMap((x) => x.guesses.map((g) => ({ pid: g.pid, name: g.name, guess: g.guess })));
+  assert.deepEqual(guesses(4).map((g) => g.guess), ["We actually do a call", "Someone visits someone"]);
   // Month 2: Kit (who never guessed) and Sam both seal; month 1's guesses don't come back on week 8.
   st = G.seal(st, "p3", "Kit finally visits", 2);
   st = G.seal(st, "p1", "Lee learns to bake", 2);
   assert.equal(st.p.p1.th, "We actually do a call", "month 1's guess keeps its old place for older builds");
   assert.deepEqual(G.sealed(st, 2), ["p1", "p3"]);
-  assert.deepEqual(G.postcard(st, 8).reveal, [{ pid: "p1", name: "Sam", guess: "Lee learns to bake" }, { pid: "p3", name: "Kit", guess: "Kit finally visits" }]);
+  assert.deepEqual(guesses(8), [{ pid: "p1", name: "Sam", guess: "Lee learns to bake" }, { pid: "p3", name: "Kit", guess: "Kit finally visits" }]);
   assert.equal(G.postcard(st, 5).reveal, null);
   assert.deepEqual(G.postcard(st, 12).reveal, [], "month 3: nobody sealed one");
   // Sealing "" (skip) for month 2 leaves no entry behind.
@@ -297,9 +298,142 @@ test("a worst-case crew with two open months of guesses still fits one bubble", 
       st = G.uphill(st, p, w, r(140)); st = G.campfire(st, p, w, { q: 2, text: r(280), ok: true });
     }
   }
+  // Everyone says everyone else's month 1 and month 2 guesses came true: prize cards ride along too.
+  for (const m of [1, 2]) for (const p of G.crew(st)) for (const w of G.crew(st)) if (p !== w) st = G.cameTrue(st, p, m, w);
+  // ...and everyone's binder is full of repeats: 50 counts each, the most a binder ever takes.
+  for (const p of G.crew(st)) { st.p[p].k = Array.from({ length: 50 }, (_, i) => ((i * 7 + p.length) % 36).toString(36)).join(""); st.p[p].kw = 7; st.p[p].km = 1; }
   const token = await X.encodeForLink(st, 8, G);
   assert.ok(token.length <= X.BUDGET);
   const back = await X.decode(token);
   assert.equal(back.p.A1B2C3D4.g[2], st.p.A1B2C3D4.g[2]);
+  assert.equal(G.prizes(back, 2).length, 4);
+  assert.equal(back.p.A1B2C3D4.k, st.p.A1B2C3D4.k, "the binder always rides along");
   assert.equal(back.p.A1B2C3D4.w[8].a, st.p.A1B2C3D4.w[8].a);
+});
+
+// ---------- prize cards for a guess that came true ----------
+test("a guess that came true wins a prize card: vouched by a friend, drawn the same on every phone", () => {
+  let st = crew3();
+  st = G.seal(st, "p1", "We actually do a call");
+  st = G.seal(st, "p2", "Lee learns to juggle");
+  assert.throws(() => G.cameTrue(st, "p1", 1, "p1"), /own guess/, "nobody vouches for their own guess");
+  assert.throws(() => G.cameTrue(st, "p1", 1, "p3"), /no guess/);
+  assert.deepEqual(G.prizes(st, 1), []);
+  st = G.cameTrue(st, "p2", 1, "p1");
+  st = G.cameTrue(st, "p3", 1, "p1");
+  const [pz] = G.prizes(st, 1);
+  assert.equal(pz.pid, "p1");
+  assert.deepEqual(pz.by, ["p2", "p3"]);
+  assert.notEqual(pz.giver, "p1", "the winner never owes themselves");
+  assert.ok(["r", "l"].includes(pz.rarity), "a guess wins a rare or legendary card");
+  assert.equal(pz.text, C.owes(G.nameOf(st, pz.giver), "Sam", G.cardNo(pz.card).o));
+  // Another phone that saw the vouches in the other order draws the same card.
+  let other = G.cameTrue(G.cameTrue(G.seal(G.seal(crew3(), "p1", "We actually do a call"), "p2", "Lee learns to juggle"), "p3", 1, "p1"), "p2", 1, "p1");
+  assert.deepEqual(G.prizes(other, 1), G.prizes(st, 1));
+  assert.deepEqual(G.prizes(G.merge(st, G.trailWord(crew3(), "p1", 1, "hi")), 1), G.prizes(st, 1), "vouches survive a merge");
+  // Taking it back: one vouch left still counts; none left, no card.
+  st = G.cameTrue(st, "p2", 1, "p1", false);
+  assert.deepEqual(G.prizes(st, 1)[0].by, ["p3"]);
+  st = G.cameTrue(st, "p3", 1, "p1", false);
+  assert.deepEqual(G.prizes(st, 1), []);
+  assert.equal(st.p.p3.y, undefined, "an empty vouch list leaves nothing in the link");
+});
+
+test("prize cards stay in the link through the month after their reveal", () => {
+  let st = crew3();
+  st = G.seal(st, "p1", "We actually do a call");
+  st = G.cameTrue(st, "p2", 1, "p1");
+  assert.equal(G.prizes(G.trim(st, 4), 1).length, 1);
+  assert.equal(G.prizes(G.trim(st, 8), 1).length, 1, "weeks 5 to 8 still show who owes what");
+  assert.equal(G.prizes(G.trim(st, 9), 1).length, 0);
+});
+
+// ---------- the trail deck ----------
+test("the deck: 50 numbered cards, mostly common, each tagged remote or in person, each line saying who owes whom", () => {
+  assert.equal(C.CARDS.length, 50);
+  C.CARDS.forEach((c, i) => {
+    assert.equal(c.n, i + 1);
+    assert.ok(["c", "r", "l"].includes(c.r) && ["remote", "in person"].includes(c.m) && c.i && c.t, c.t);
+    const long = "A".repeat(C.NAME_LIMIT), t = C.owes("Kit", "Sam", c.o);
+    assert.match(t, /^Kit owes Sam /); assert.match(C.owes("You", "Sam", c.o), /^You owe Sam /);
+    assert.ok(C.owes(long, long, c.o).length <= 100, t);
+  });
+  const n = (r) => C.CARDS.filter((c) => c.r === r).length;
+  assert.ok(n("c") > n("r") && n("r") > n("l") && n("l") > 0);
+  assert.ok(C.CARDS.filter((c) => c.m === "remote").length >= 25, "friends who live apart can do most cards");
+  assert.equal(C.ODDS.rare + C.ODDS.legendary, 100);
+});
+
+test("weekly pulls: one common card for everyone who stamped, the same on every phone, never from yourself", () => {
+  let st = crew3();
+  assert.deepEqual(G.pulls(st, 1), [], "no stamps, no pulls");
+  st = G.trailWord(st, "p1", 1, "sunny");
+  st = G.bounty(st, "p3", 1, "fog");
+  const pl = G.pulls(st, 1);
+  assert.deepEqual(pl.map((x) => x.pid), ["p1", "p3"]);
+  pl.forEach((x) => { assert.equal(x.rarity, "c"); assert.notEqual(x.giver, x.pid); });
+  const other = G.trailWord(G.bounty(crew3(), "p3", 1, "fog"), "p1", 1, "sunny");
+  assert.deepEqual(G.pulls(other, 1), pl);
+  assert.deepEqual(G.pulls(G.merge(other, st), 1), pl);
+  // A crew of one has nobody to give a card.
+  let solo = G.newCrew({ crewId: "abc12345", today: KICK, host: "p1", cat: 1, name: "Sam" });
+  assert.deepEqual(G.pulls(G.trailWord(solo, "p1", 1, "hi"), 1), []);
+  // Across many crews the pulls cover the commons and the guess draws land near the odds.
+  const seen = new Set(); let leg = 0, draws = 0;
+  for (let i = 0; i < 400; i++) {
+    let s = G.trailWord(Object.assign(crew3(), { c: "crew" + i }), "p1", 1, "x");
+    G.pulls(s, 1).forEach((x) => seen.add(x.card));
+    s = G.cameTrue(G.seal(s, "p2", "guess"), "p1", 1, "p2");
+    G.prizes(s, 1).forEach((x) => { draws++; if (x.rarity === "l") leg++; });
+  }
+  assert.equal(seen.size, C.CARDS.filter((c) => c.r === "c").length, "every common card can be pulled");
+  assert.ok(Math.abs(leg / draws - C.ODDS.legendary / 100) < 0.08, `legendary ${leg}/${draws}`);
+});
+
+test("the binder: finished weeks' pulls and prizes go in once, survive trimming, and repeats stack", () => {
+  let st = crew3();
+  for (const w of [1, 2, 3, 4]) { st = G.trailWord(st, "p1", w, "hi"); st = G.trailWord(st, "p2", w, "hey"); }
+  st = G.seal(st, "p1", "We actually do a call");
+  st = G.cameTrue(st, "p2", 1, "p1");
+  const total = (n) => n.reduce((a, b) => a + b, 0);
+  assert.equal(total(G.binder(st, "p1", 3)), 3, "weeks 1 to 3 pulled, the reveal isn't out yet");
+  assert.equal(total(G.binder(st, "p1", 4)), 5, "week 4's pull and the prize on the reveal Sunday");
+  // Sending in week 5 puts weeks 1 to 4 into p1's own binder; nothing counts twice.
+  let after = G.claim(st, "p1", 4);
+  assert.equal(after.p.p1.kw, 4); assert.equal(after.p.p1.km, 1);
+  assert.deepEqual(G.binder(after, "p1", 4), G.binder(st, "p1", 4));
+  assert.strictEqual(G.claim(after, "p1", 4), after, "nothing new, nothing to send");
+  // Weeks 1 to 4 and the prize are gone from the link by week 9, but the binder keeps them.
+  assert.deepEqual(G.binder(G.trim(after, 9), "p1", 8), G.binder(after, "p1", 4));
+  assert.equal(after.p.p2.k, undefined, "a friend's binder fills only from their own sends");
+  // Repeats stack: the same card won again counts 2.
+  const counts = G.binder(after, "p1", 4);
+  const again = JSON.parse(JSON.stringify(after)); again.p.p1.kw = 0; again.p.p1.km = 0;
+  const twice = G.binder(G.claim(again, "p1", 4), "p1", 4);
+  counts.forEach((x, i) => assert.equal(twice[i], x * 2));
+});
+
+test("catch-up: an answer marked late stays late, and only for that step", () => {
+  let st = crew3();
+  assert.equal(G.isLate(st, "p2", 1, "t"), false);
+  st = G.late(st, "p2", 1, "t");
+  st = G.late(st, "p2", 1, "t");
+  assert.equal(G.isLate(st, "p2", 1, "t"), true);
+  assert.equal(G.isLate(st, "p2", 1, "b"), false);
+  assert.equal(G.isLate(st, "p1", 1, "t"), false);
+  assert.equal(st.p.p2.w[1].l, "t", "marked once");
+});
+
+test("merge keeps older weeks the newer copy already dropped, so the look-back has them", () => {
+  const a = crew3();
+  const old = G.late(a, "p2", 1, "b");
+  const newer = { ...old, p: { ...old.p, p2: { ...old.p.p2, s: old.p.p2.s + 5, w: { 2: { l: "t" } } } } };
+  const m = G.merge(old, newer);
+  assert.equal(m.p.p2.s, newer.p.p2.s);
+  assert.ok(m.p.p2.w[1] && m.p.p2.w[2], "both weeks kept");
+});
+
+test("alt art: only legendaries, at about the set odds, the same on every phone", () => {
+  assert.equal(typeof C.ALT_ODDS, "number");
+  assert.ok(C.ALT_ODDS > 0 && C.ALT_ODDS < 50);
 });
