@@ -5,6 +5,7 @@
 What to Test:
 
 - A trail started on a Thursday shows that day's picture bounty at the top of the trailhead, right under the title, so you don't have to scroll to find it. Snap what's in front of you and add one word.
+- Tapping a Stroll Patrol bubble in the chat opens that crew's trail, not a new one. Tap the bubble a few times and on different days: you should always land on the same trail.
 - Everything else plays as in build 20.
 
 ## 0.9.4 (build 20)
