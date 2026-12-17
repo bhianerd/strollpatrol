@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.7 (build 13)
+
+What to Test:
+
+- The month's guess (the Trailhead prediction) no longer shows tappable sample guesses. Type any guess you like in the box. One example sits under the question in plain words, so it's clear the box takes anything.
+- The same goes for "Seal one now" on a day's card when you skipped the guess or joined late.
+- Everything else plays as in build 12.
+
 ## 0.8.6 (build 12)
 
 What to Test:

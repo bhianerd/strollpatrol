@@ -120,7 +120,7 @@ test("joining: each friend gets their own cat, crew caps at 4, names are trimmed
 
 test("only faces of who joined in, never who is missing", () => {
   let st = crew3();
-  st = G.seal(st, "p1", C.TRAILHEAD.chips[1]);
+  st = G.seal(st, "p1", "We actually do a call");
   st = G.seal(st, "p3", "");
   assert.deepEqual(G.sealed(st), ["p1"]);
   st = G.bounty(st, "p2", 1, "crunchy");

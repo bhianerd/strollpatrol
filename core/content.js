@@ -33,7 +33,9 @@
     q: "One guess about the next 4 weeks. Sealed until week 4.",
     // The ask for any month: the whole month ahead, or only the rest of it for a guess sealed late.
     ask: (fresh, reveal) => `One guess about ${fresh ? "the next 4 weeks" : "the rest of this month"}. Sealed until week ${reveal}.`,
-    chips: ["Someone picks up a new hobby", "We actually do a call", "Someone visits someone"],
+    // No tappable sample guesses: friends read them as the only choices (Abs, Dec 17). One example in
+    // plain words under the ask, then the box takes any guess.
+    eg: "For example: someone will finally win at pickleball.",
     limit: 120,
   };
 
