@@ -232,7 +232,7 @@ def play(sim, start, days):
                 sim.shot("deck-2-binder")
                 sim.step(d.isoformat(), "Friend 3", "binder card", 'document.querySelector("#app .binder .slot.have").click(); await sleep(600);' + has("You've won this once."))
                 sim.shot("deck-3-binder-card")
-                sim.step(d.isoformat(), "Friend 3", "back from binder", tap("← Back to today") + has("This week's pulls"))
+                sim.step(d.isoformat(), "Friend 3", "back from binder", tap("← Back to today") + 'if (!document.querySelector("#app .deal-row")) throw new Error("not back on the postcard");')
             if week == 4:
                 # The reveal shows the late guess too, and month 2's guess opens the same day.
                 sim.step(d.isoformat(), "Friend 3", "reveal has late guess", has("Mo: Mo finally learns to bake") + has("Juno: Someone adopts a real cat"))
