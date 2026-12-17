@@ -12,9 +12,10 @@
 //                 k: binder card counts (base 36, card 1 first), kw: last week pulled into k, km: last month,
 //                 ka: alt-art counts for the legendaries (base 36, in deck order),
 //                 w: { [week]: answers } } } }
-// answers: { t: trail word, b: bounty word, f: fork vote 0|1, u: uphill line, q: campfire question 0-2,
+// answers: { t: trail word, b: bounty word, d: the first-day bounty word (week 1 only, a Thursday kickoff),
+//            f: fork vote 0|1, u: uphill line, q: campfire question 0-2,
 //            a: campfire answer, ok: 1 if the writer OK'd it for the postcard,
-//            l: the steps answered late, from the catch-up ("t", "b", "f", "a" in any order),
+//            l: the steps answered late, from the catch-up ("t", "b", "d", "f", "a" in any order),
 //            v: voice stamps { [day number since kickoff]: [record id, seconds] } }
 // vk: this player's voice key (32 random bytes, base64url). Their stamps' audio sits in CloudKit
 //     encrypted with it, so only someone holding a bubble from this chat can play them.
@@ -55,6 +56,11 @@
     return { week, beat, day: today };
   }
   const isRevealWeek = (week) => week % 4 === 0;
+
+  // A crew that kicks off on a Thursday gets that day's bounty too, on the trailhead, once they've joined.
+  // It belongs to week 1 but keeps its own slot (`d`), since week 1 has its own Thursday bounty a week later.
+  // It counts like any other step: it stamps week 1 (so it earns that week's pull) and shows on its postcard.
+  const firstDayBounty = (kickoff) => weekday(kickoff) === 4;
 
   // ---------- the month's guess (the Trailhead prediction) ----------
   // Every four weeks is a month: weeks 1-4 are month 1, 5-8 month 2, and so on. Each friend can seal
@@ -149,6 +155,10 @@
   });
   const trailWord = (st, pid, week, word) => edit(st, pid, (e) => { wk(e, week).t = clean(word, 60); });
   const bounty = (st, pid, week, word) => edit(st, pid, (e) => { wk(e, week).b = clean(word, C.BOUNTY.limit) || "📷"; });
+  const firstBounty = (st, pid, word) => {
+    if (!firstDayBounty(st.k)) throw new Error("no first-day bounty");
+    return edit(st, pid, (e) => { wk(e, 1).d = clean(word, C.BOUNTY.limit) || "📷"; });
+  };
   const vote = (st, pid, week, side) => edit(st, pid, (e) => { if (side !== 0 && side !== 1) throw new Error("bad vote"); wk(e, week).f = side; });
   // A step answered on a later day, from the catch-up: marked late on its line and in the look-back.
   const late = (st, pid, week, key) => edit(st, pid, (e) => { const w = wk(e, week); if (!(w.l || "").includes(key)) w.l = (w.l || "") + key; });
@@ -188,7 +198,9 @@
   const lineFor = (x, me) => C.owes(x.giver === me ? "You" : x.giverName, x.pid === me ? "you" : x.name, x.owed);
 
   // Who stamped a week (did anything on the trail that week): the same "Stamped by" as the postcard.
-  const stampedIn = (st, week) => answers(st, week).filter((x) => ["t", "b", "f", "a"].some((k) => x[k] != null && x[k] !== "") || (x.v && Object.keys(x.v).length)).map((x) => x.pid);
+  const STAMPS = ["t", "b", "d", "f", "a"];
+  const stamped = (x) => STAMPS.some((k) => x[k] != null && x[k] !== "") || !!(x.v && Object.keys(x.v).length);
+  const stampedIn = (st, week) => answers(st, week).filter(stamped).map((x) => x.pid);
 
   // The weekly pull, shown on the week's Sunday postcard: one common card for everyone who stamped that week.
   // Free, one each; a crew of one has nobody to give it, so no pulls.
@@ -350,7 +362,7 @@
     const place = C.PLACES.find((p) => p.id === fr.place);
     const a = answers(st, week);
     const lines = a.filter((x) => x.a && x.ok).map((x) => ({ pid: x.pid, name: nameOf(st, x.pid), q: C.CAMPFIRE[(week - 1) % C.CAMPFIRE.length][x.q], text: x.a }));
-    const stamped = a.filter((x) => ["t", "b", "f", "a"].some((k) => x[k] != null && x[k] !== "") || (x.v && Object.keys(x.v).length)).map((x) => x.pid);
+    const stampedBy = a.filter(stamped).map((x) => x.pid);
     const m = monthOf(week);
     // The reveal goes person by person: the guesses about each friend, then any single guess an older build sealed.
     let reveal = null;
@@ -358,7 +370,8 @@
       const all = guessesIn(st, m).map((g) => ({ ...g, name: nameOf(st, g.pid) }));
       reveal = [...crew(st), null].map((a) => ({ about: a, name: a ? nameOf(st, a) : null, guesses: all.filter((g) => g.about === a) })).filter((x) => x.guesses.length);
     }
-    return { week, place, lines, stamped, words: a.filter((x) => x.b).map((x) => ({ pid: x.pid, word: x.b })), reveal, voices: voices(st, week).filter((x) => x.key) };
+    return { week, place, lines, stamped: stampedBy, words: a.filter((x) => x.b).map((x) => ({ pid: x.pid, word: x.b })),
+      firstWords: a.filter((x) => x.d).map((x) => ({ pid: x.pid, word: x.d })), reveal, voices: voices(st, week).filter((x) => x.key) };
   }
 
   // ---------- merging two copies ----------
@@ -404,7 +417,7 @@
   }
 
   const api = {
-    MAX_CREW, beatOn, isRevealWeek, monthOf, revealWeekOf, guessWindow, guessOf, firstSunday, addDays, daysBetween, weekday, forkPlaces, placeOrder,
+    MAX_CREW, beatOn, isRevealWeek, firstDayBounty, firstBounty, monthOf, revealWeekOf, guessWindow, guessOf, firstSunday, addDays, daysBetween, weekday, forkPlaces, placeOrder,
     newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, binder, claim, cardNo, stampedIn, trailWord, bounty, vote, uphill, late, isLate, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
     pids, crew, nameOf, who, sealed, freeCats, answers, forkResult, postcard, merge, trim, hash, me,
   };

@@ -451,3 +451,63 @@ test("the month's guesses stay open: one about each friend, a late joiner, cards
   sends.forEach((s) => { assert.ok(s.token.length <= 4500); assert.match(s.bubble.key, /^\w+\.\d+\.\w+$/); });
   assert.deepStrictEqual(t.errors, []);
 });
+
+test("a Thursday kickoff has that day's bounty on the trailhead, with a catch-up, the postcard and the look-back", async () => {
+  const t = boot();
+  await t.w.SP_PLAY.start({ today: "2026-12-17" }); // a Thursday kickoff
+  await tick();
+  await join(t, 0, "Orange cat", "Sam");
+  await join(t, 1, "Black cat", "Mo", {});
+  await seat(t, 0);
+  assert.match(text(t.d), /It's Thursday, so the trail starts with a bounty today/);
+  assert.ok(t.d.querySelector(".firstbounty"), "the first-day bounty is on the trailhead");
+  await type(t.w, t.d.querySelector(".firstbounty input[placeholder='One word for your week']"), "acorn");
+  await click(t.d, "Send my bounty");
+  assert.match(lastSend(t), /Thursday bounty · Sam found something on day one/);
+  assert.match(text(t.d), /Sam: acorn/);
+  assert.ok(!t.d.querySelector(".firstbounty input"), "sent: no second answer");
+  await seat(t, 1);
+  assert.match(text(t.d), /Sam: acorn/);
+  assert.doesNotMatch(text(t.d), /Missed a day this week\?/, "nothing is missed on kickoff day");
+
+  // Friday, a quiet lead-in day: Mo catches up on the first-day bounty, marked late.
+  await nextDay(t);
+  await seat(t, 1);
+  assert.match(text(t.d), /Missed a day this week\?/);
+  await click(t.d, "First-day bounty");
+  await type(t.w, t.d.querySelector("input[placeholder='One word for your week']"), "tea");
+  await click(t.d, "Send my bounty");
+  assert.ok(t.d.querySelector(".firstbounty .late"), "marked late");
+  await click(t.d, "← Back to today");
+  assert.ok(!t.d.querySelector(".card.catch"), "nothing missed now");
+
+  // Week 1's own Thursday still has its own bounty.
+  await nextDay(t, 6); // Thu Dec 24
+  await seat(t, 0);
+  assert.match(text(t.d), /Thursday bounty/);
+  await type(t.w, t.d.querySelector("input[placeholder='One word for your week']"), "coffee");
+  await click(t.d, "Send");
+  // Sunday Dec 27: week 1's postcard has both, and both friends stamped (Mo only did the first-day bounty).
+  await nextDay(t, 3);
+  await seat(t, 0);
+  assert.match(text(t.d), /First-day words/);
+  assert.match(text(t.d), /Sam: acorn · Mo: tea \(late\)/);
+  assert.match(text(t.d), /Thursday words.*Sam: coffee/);
+  assert.equal(t.d.querySelectorAll(".deal-row .pcard").length, 2, "the first-day bounty earns Mo's weekly pull");
+  await click(t.d, "🗓 Look back at past days");
+  const day = (label) => [...t.d.querySelectorAll(".pday")].find((x) => x.querySelector(".pdh b").textContent === label);
+  assert.match(day("First-day bounty").textContent, /Thu Dec 17/);
+  assert.match(day("First-day bounty").textContent, /Sam: acorn/);
+  assert.ok(day("First-day bounty").querySelector(".late"), "Mo's late mark shows in the look-back");
+  assert.match(day("Photo bounty").textContent, /Sam: coffee/);
+  assert.deepStrictEqual(t.errors, []);
+});
+
+test("other kickoff days keep the plain trailhead", async () => {
+  const t = boot();
+  await t.w.SP_PLAY.start({ today: "2026-12-18" }); // a Friday kickoff
+  await tick();
+  await join(t, 0, "Orange cat", "Sam");
+  assert.match(text(t.d), /trail opens tomorrow/);
+  assert.ok(!t.d.querySelector(".firstbounty"));
+});

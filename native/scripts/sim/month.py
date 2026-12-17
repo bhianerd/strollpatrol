@@ -131,7 +131,7 @@ def has(t): return f'if (!document.getElementById("app").innerText.includes({jso
 def print_deck_shots(shots):
     # The run's artifacts aren't reachable from where the reviewer works, so the card and binder
     # screenshots also go in the log: small JPEGs, base64, in lines of "SPSHOT name: ...".
-    keep = ("deck-", "catch-", "past-", "mic-", "02b-", "03-", "w4-postcard-friend3", "w3-bounty-friend2")
+    keep = ("deck-", "first-", "catch-", "past-", "mic-", "02b-", "03-", "w4-postcard-friend3", "w3-bounty-friend2")
     for name in sorted(f for f in os.listdir(shots) if f.startswith(keep) and f.endswith(".png")):
         jpg = os.path.join(shots, name[:-4] + ".jpg")
         subprocess.run(["sips", "-Z", "900", "-s", "format", "jpeg", "-s", "formatOptions", "55", os.path.join(shots, name), "--out", jpg], capture_output=True)
@@ -192,6 +192,16 @@ def play(sim, start, days):
              + typ("Your guess about Mo", "Mo bakes us bread") + typ("Your guess about Juno", "Juno runs a 10K") + tap("Seal them")
              + has("Sealed. Nobody else sees them until week 4.") + MINE("Juno runs a 10K"))
     sim.shot("03-you-guesses-sealed")
+    thursday = start.weekday() == 3  # a Thursday kickoff: that day's bounty rides along on the trailhead
+    if thursday:
+        FB = 'document.querySelector("#app .firstbounty").scrollIntoView({ block: "center" }); await sleep(400);'
+        sim.step(d0, "You", "first-day bounty shows", has("It's Thursday, so the trail starts with a bounty today.") + has("Day one") + FB)
+        sim.shot("first-1-trailhead-bounty")
+        sim.step(d0, "You", "first-day bounty", 'await tap("📷 Add a photo");' + typ("One word for your week", "acorn") + tap("Send my bounty")
+                 + has("Your photo goes in the chat") + FB)
+        sim.shot("first-2-sent")
+        sim.step(d0, "Friend 3", "first-day bounty", seat("Friend 3") + has("Abs: acorn") + typ("One word for your week", "mist") + tap("Send my bounty") + has("Juno: mist"))
+        sim.step(d0, "Friend 2", "skips it today", seat("Friend 2") + has("Abs: acorn") + 'if (document.querySelector("#app .card.catch")) throw new Error("catch-up on kickoff day");')
 
     week_of = {}
     day = 1
@@ -213,6 +223,14 @@ def play(sim, start, days):
                      + has("Leave a voice stamp. Your crew hears it on Sunday's postcard.") + 'document.querySelector("#app .card.mic").scrollIntoView({ block: "center" }); await sleep(400);')
             sim.shot("mic-2-after-got-it")
             sim.step(d.isoformat(), "Friend 2", "hint stays away", seat("Friend 2") + 'if (document.querySelector("#app .michint")) throw new Error("hint back on the same phone");' + seat("You"))
+            if thursday:
+                # Mo skipped the first-day bounty and catches up the next day; it's marked late.
+                sim.step(d.isoformat(), "Friend 2", "first-day catch-up", seat("Friend 2") + has("Missed a day this week?")
+                         + 'document.querySelector("#app .card.catch").scrollIntoView({ block: "center" }); await sleep(400);')
+                sim.shot("first-3-catchup")
+                sim.step(d.isoformat(), "Friend 2", "first-day bounty late", tap("First-day bounty") + typ("One word for your week", "tea") + tap("Send my bounty")
+                         + 'if (!document.querySelector("#app .firstbounty .late")) throw new Error("not marked late");' + tap("← Back to today")
+                         + 'if (document.querySelector("#app .card.catch")) throw new Error("still missing a day");' + seat("You"))
         if beat == "trail" and n == 0:
             for i, s in enumerate(SEATS):
                 if s == "Friend 2" and week == 2: continue  # Mo misses Monday to Wednesday, catches up Friday
@@ -223,7 +241,8 @@ def play(sim, start, days):
             if week == 3:
                 # Abs looks back at past days: weeks newest first, with Mo's late answers marked.
                 sim.step(d.isoformat(), "You", "look back", seat("You") + tap("🗓 Look back at past days") + has("Past days") + has("Week 2") + has("Week 1")
-                         + has("Mo: rain (w2)") + has("Abs: picked") + has("Abs: I'll bring snacks") + 'if (!document.querySelector("#app .past .late")) throw new Error("no late mark");' + "window.scrollTo(0,0); await sleep(300);")
+                         + has("Mo: rain (w2)") + has("Abs: picked") + has("Abs: I'll bring snacks") + 'if (!document.querySelector("#app .past .late")) throw new Error("no late mark");'
+                         + (has("First-day bounty") + has("Abs: acorn") + has("Mo: tea") if thursday else "") + "window.scrollTo(0,0); await sleep(300);")
                 sim.shot("past-1-top")
                 sim.step(d.isoformat(), "You", "look back, week 2", 'const l = document.querySelector("#app .past .late"); l.scrollIntoView({ block: "center" }); await sleep(400);')
                 sim.shot("past-2-week2-late")
@@ -288,6 +307,10 @@ def play(sim, start, days):
             if week % 4 == 0: body = tap("Suggest a call in the chat") + body
             sim.step(d.isoformat(), "You", "send postcard", body)
             sim.step(d.isoformat(), "Friend 3", "view postcard", seat("Friend 3"))
+            if week == 1 and thursday:
+                sim.step(d.isoformat(), "Friend 3", "first-day words", has("First-day words") + has("Abs: acorn") + has("Juno: mist") + has("Mo: tea (late)")
+                         + 'const r = all("#app .pbrow").find((x) => x.innerText.includes("First-day words")); r.scrollIntoView({ block: "center" }); await sleep(400);')
+                sim.shot("first-4-postcard-words")
             if week == 1:
                 # The weekly pull: all three stamped, so three common cards are dealt on the postcard.
                 sim.step(d.isoformat(), "Friend 3", "weekly pulls", 'const n = document.querySelectorAll("#app .deal-row .pcard.r-c").length; if (n !== 3) throw new Error(n + " pulls");'

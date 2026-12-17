@@ -81,6 +81,8 @@
   // Catch-up: a step of this week whose day has passed and that you haven't done stays open until the
   // week's postcard (Sunday), so forgetting Thursday doesn't lock you out of it.
   const CATCH = [["trail", "Mon to Wed check-in", "t", 4], ["bounty", "Thursday bounty", "b", 3], ["fork", "Friday vote", "f", 2], ["campfire", "Saturday campfire", "a", 1]];
+  // A Thursday kickoff's own bounty (week 1 only): open from the day after kickoff until week 1's postcard.
+  const FIRST = ["bounty0", "First-day bounty", "d"];
   function missed() {
     if (!S.st || !inCrew()) return [];
     const { week, beat } = beatNow();
@@ -88,7 +90,8 @@
     const sunday = G.addDays(G.firstSunday(S.st.k), 7 * (week - 1));
     const my = mineWeek(week);
     // c[3]: days before Sunday of that step's last day (Wednesday for the check-in).
-    return CATCH.filter((c) => { const last = G.addDays(sunday, -c[3]); return last < S.today && last > S.st.k && (my[c[2]] == null || my[c[2]] === ""); })
+    const firstOpen = week === 1 && G.firstDayBounty(S.st.k) && S.today > S.st.k && (my.d == null || my.d === "") ? [FIRST] : [];
+    return [...firstOpen, ...CATCH.filter((c) => { const last = G.addDays(sunday, -c[3]); return last < S.today && last > S.st.k && (my[c[2]] == null || my[c[2]] === ""); })]
       .map(([beat, label]) => ({ beat, label }));
   }
   const catching = () => (S.draft.catch && (missed().some((m) => m.beat === S.draft.catch) || S.sent === S.draft.catch) ? S.draft.catch : null);
@@ -127,7 +130,7 @@
   async function send(next, beat, extra) {
     const week = G.beatOn(next.k, S.today).week;
     // An answer from the catch-up goes in marked late, so its line says so.
-    const lateKey = S.draft.catch === beat && catching() ? (CATCH.find((c) => c[0] === beat) || [])[2] : null;
+    const lateKey = S.draft.catch === beat && catching() ? ([...CATCH, FIRST].find((c) => c[0] === beat) || [])[2] : null;
     if (lateKey) next = G.late(next, S.me, week, lateKey);
     next = G.claim(next, S.me, week - 1); // finished weeks' pulls and prizes go into your own binder
     S.st = next;
@@ -149,6 +152,7 @@
     if (beat === "trailhead") { const c = G.crew(st); caption = "Stroll Patrol"; sub = `${joinNames(namesOf(st, c))} ${verb(c, "is", "are")} on the trail`; }
     else if (beat === "trail") { const d = ids("t"); caption = "On the trail"; sub = `${joinNames(namesOf(st, d))} checked in`; }
     else if (beat === "bounty") { const d = ids("b"); caption = C.BOUNTY.title; sub = `${joinNames(namesOf(st, d))} found something`; }
+    else if (beat === "bounty0") { const d = ids("d"); caption = C.BOUNTY.title; sub = `${joinNames(namesOf(st, d))} found something on day one`; image = BEAT_ART.bounty; }
     else if (beat === "fork") {
       const r = G.forkResult(st, week); const pl = r.places.map((id) => C.PLACES.find((p) => p.id === id).name);
       caption = `${pl[0]} or ${pl[1]}?`; sub = `${joinNames(namesOf(st, ids("f")))} picked a way`;
@@ -177,9 +181,9 @@
     root.document.body.classList.toggle("compact", S.mode === "compact");
     app.replaceChildren(S.mode === "compact" ? peek() : screen());
   }
-  const SCREENS = { start: () => pickCat(true), join: () => pickCat(false), full: fullScreen, trailhead, trail, bounty, fork, campfire, postcard };
+  const SCREENS = { start: () => pickCat(true), join: () => pickCat(false), full: fullScreen, trailhead, trail, bounty, bounty0, fork, campfire, postcard };
   // Screens that carry the trail mic underneath: every day of the trail once you're in the crew.
-  const MIC_ON = ["trailhead", "trail", "bounty", "fork", "campfire", "postcard"];
+  const MIC_ON = ["trailhead", "trail", "bounty", "bounty0", "fork", "campfire", "postcard"];
   function screen() {
     if (S.askTester) return testerCard();
     if (S.binder && inCrew()) return binderView();
@@ -204,7 +208,7 @@
       h("button", { class: "primary", style: "width:auto;padding:10px 16px;margin:0", onclick: () => post({ type: "expand" }) }, "Open"));
     const v = view();
     const T = { start: ["Start a Stroll Patrol", "A week-long trail for your friends"], join: ["Join the trail", "Pick your cat"], full: ["This trail is full", "Four is the most"],
-      trailhead: ["Trailhead", "The trail opens tomorrow"], trail: ["On the trail", "One quick question"], bounty: ["Thursday bounty", "What's in front of you?"],
+      trailhead: firstDayToday() ? ["Trailhead", "It's Thursday: the bounty's open"] : ["Trailhead", "The trail opens tomorrow"], bounty0: ["First-day bounty", "What's in front of you?"], trail: ["On the trail", "One quick question"], bounty: ["Thursday bounty", "What's in front of you?"],
       fork: ["Friday fork", "Pick where the postcard happens"], campfire: ["Campfire", "One question, if you want"], postcard: ["Sunday postcard", "This week, all together"] }[v];
     return h("div", { class: "peek" }, img(v === "postcard" ? G.postcard(S.st, beatNow().week).place.art : BEAT_ART[v] || "capy-plain.png", "", ""),
       h("div", { style: "flex:1" }, h("b", {}, T[0]), h("span", {}, T[1])),
@@ -356,13 +360,18 @@
     return parts.length ? h("div", { class: "guesses" }, parts) : null;
   }
 
+  // Kickoff day on a Thursday: the day's bounty is already open.
+  const firstDayToday = () => !!(S.st && G.firstDayBounty(S.st.k) && S.today === S.st.k);
   function trailhead() {
     const c = G.crew(S.st);
+    const thu = firstDayToday();
     return h("section", {},
-      hero("capy-plain.png", "You're at the trailhead", "The trail opens tomorrow. One small thing a day, about a minute each.", "Week 1"),
+      hero("capy-plain.png", "You're at the trailhead", thu ? "It's Thursday, so the trail starts with a bounty today. After that, one small thing a day, about a minute each."
+        : "The trail opens tomorrow. One small thing a day, about a minute each.", "Week 1"),
       faces(c, `${joinNames(namesOf(S.st, c))} ${verb(c, "is", "are")} on the trail`),
       c.length < G.MAX_CREW ? h("button", { class: "ghost", onclick: () => post({ type: "text", text: "Join my Stroll Patrol trail! Tap the bubble above to pick a cat." }) }, "Invite the chat to join") : null,
       sent("trailhead", "Sent. Friends join by tapping the bubble."),
+      thu ? firstBountyCard() : null,
       h("div", { class: "card" }, h("b", {}, "The week"), h("p", { class: "sub", style: "margin:6px 0 0" }, "Mon to Wed: one light question. Thu: a photo bounty. Fri: pick where we go. Sat: campfire. Sun: the postcard.")));
   }
 
@@ -403,6 +412,25 @@
           h("button", { class: "primary", onclick: () => send(G.bounty(S.st, S.me, week, word.value), "bounty") }, "Send"),
           h("p", { class: "fine" }, "No photo? A word is plenty.")));
   }
+
+  // The first-day bounty: Thursday's bounty on a Thursday kickoff, kept in week 1's own slot (`d`).
+  function firstBountyCard() {
+    const done = G.who(S.st, 1, "d"); const my = mineWeek(1).d;
+    const d = S.draft;
+    const word = h("input", { type: "text", maxLength: C.BOUNTY.limit, value: d.d || "", placeholder: "One word for your week", oninput: (e) => { d.d = e.target.value; } });
+    return h("div", { class: "card firstbounty" },
+      h("div", { class: "hero" }, img("react-cat-tux-happy.png"), h("div", {}, h("span", { class: "tag" }, "Day one"), h("h2", {}, C.BOUNTY.title), h("p", { class: "sub" }, C.BOUNTY.ask))),
+      faces(done, `${joinNames(namesOf(S.st, done))} found something`),
+      h("div", {}, done.map((p) => lineOf(p, 1, "d", (S.st.p[p].w || {})[1].d))),
+      my ? sent("bounty0", "Sent. Your photo goes in the chat as its own message.") || h("div", { class: "done" }, "Your first-day bounty is in.")
+        : h("div", {},
+          h("button", { class: "photo" + (d.photo ? " got" : ""), onclick: () => { d.photo = true; post({ type: "photo" }); render(); } }, d.photo ? "Photo added to the chat ✓" : "📷 Add a photo"),
+          h("label", { class: "fld" }, "Your word", word),
+          h("button", { class: "primary", onclick: () => send(G.firstBounty(S.st, S.me, word.value), "bounty0") }, "Send my bounty"),
+          h("p", { class: "fine" }, "No photo? A word is plenty. It counts toward week 1's postcard.")));
+  }
+  // The same card from the catch-up, any day of week 1 after kickoff.
+  function bounty0() { return h("section", {}, firstBountyCard()); }
 
   function fork() {
     const { week } = beatNow(); const [tag, cls] = weekTag(week);
@@ -452,6 +480,7 @@
     const r = G.forkResult(S.st, week); const p = pc.place;
     const rows = [];
     rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week at " + p.name), h("p", {}, r.votes[0] + r.votes[1] ? `Picked on Friday by ${joinNames(namesOf(S.st, r.faces[r.win]))}${r.tie ? ", after a coin toss" : ""}.` : "The trail picked this one.")));
+    if (pc.firstWords.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "First-day words"), h("p", {}, pc.firstWords.map((w) => `${G.nameOf(S.st, w.pid)}: ${w.word}${G.isLate(S.st, w.pid, week, "d") ? " (late)" : ""}`).join(" · "))));
     if (pc.words.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Thursday words"), h("p", {}, pc.words.map((w) => `${G.nameOf(S.st, w.pid)}: ${w.word}${G.isLate(S.st, w.pid, week, "b") ? " (late)" : ""}`).join(" · "))));
     pc.lines.forEach((l) => rows.push(h("div", { class: "pbrow" }, h("b", {}, l.name, G.isLate(S.st, l.pid, week, "a") ? h("span", { class: "late" }, "late") : null), h("p", { class: "fine", style: "text-align:left" }, l.q), h("p", { class: "quote" }, l.text))));
     const pl = G.pulls(S.st, week);
@@ -650,8 +679,16 @@
     const pc = out ? G.postcard(st, w) : null;
     const pulls = out ? G.pulls(st, w) : [];
     const sat = G.addDays(sunday, -1);
+    // A Thursday kickoff's first-day bounty, on its own day (the kickoff, which day() otherwise skips).
+    const firstDay = w === 1 && G.firstDayBounty(st.k) && S.today > st.k ? (() => {
+      const body = linesFor("d");
+      if (!body.length) body.push(h("p", { class: "fine", style: "text-align:left" }, "Nobody stopped here."));
+      if (open.includes("bounty0")) body.push(h("button", { class: "ghost", onclick: () => { S.past = false; S.draft = { catch: "bounty0" }; S.sent = null; render(); root.scrollTo && root.scrollTo(0, 0); } }, "You can still answer this one"));
+      return h("div", { class: "pday" }, h("div", { class: "pdh" }, h("b", {}, "First-day bounty"), h("span", {}, shortDate(st.k))), body);
+    })() : null;
     return h("div", { class: "card pweek" },
       h("div", { class: "pwh" }, h("b", {}, `Week ${w}`), w === now ? h("span", { class: "tag" }, "This week") : null),
+      firstDay,
       day("Check-in", checkFirst, G.addDays(sunday, -4), [h("p", { class: "fine", style: "text-align:left" }, C.TRAIL_QS[(w - 1) % C.TRAIL_QS.length]), ...linesFor("t")], "trail", inDays(w === 1 ? st.k : checkFirst, G.addDays(sunday, -4))),
       day("Photo bounty", G.addDays(sunday, -3), G.addDays(sunday, -3), linesFor("b"), "bounty", inDays(G.addDays(sunday, -3), G.addDays(sunday, -3))),
       day("Fork in the trail", G.addDays(sunday, -2), G.addDays(sunday, -2),

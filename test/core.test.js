@@ -437,3 +437,34 @@ test("alt art: only legendaries, at about the set odds, the same on every phone"
   assert.equal(typeof C.ALT_ODDS, "number");
   assert.ok(C.ALT_ODDS > 0 && C.ALT_ODDS < 50);
 });
+
+test("a Thursday kickoff gets that day's bounty in its own slot, and it stamps week 1", () => {
+  const THU = "2026-12-17";
+  assert.ok(G.firstDayBounty(THU));
+  ["2026-12-16", "2026-12-18", "2026-12-19", "2026-12-20"].forEach((d) => assert.ok(!G.firstDayBounty(d), d));
+  let st = G.newCrew({ crewId: "thu12345", today: THU, host: "p1", cat: 1, name: "Sam" });
+  st = G.join(st, "p2", { cat: 2, name: "Lee" });
+  // Still the trailhead (the build 6 week): the bounty rides along on it.
+  assert.equal(G.beatOn(THU, THU).beat, "trailhead");
+  st = G.firstBounty(st, "p1", "  pinecone  ");
+  assert.equal(st.p.p1.w[1].d, "pinecone");
+  // Week 1's own Thursday (Dec 24) keeps its own answer.
+  assert.deepEqual(G.beatOn(THU, "2026-12-24"), { week: 1, beat: "bounty", day: "2026-12-24" });
+  st = G.bounty(st, "p1", 1, "coffee");
+  assert.deepEqual([st.p.p1.w[1].d, st.p.p1.w[1].b], ["pinecone", "coffee"]);
+  // Lee only did the first-day bounty: that still stamps week 1 and earns its pull.
+  st = G.firstBounty(st, "p2", "");
+  assert.equal(st.p.p2.w[1].d, "📷");
+  assert.deepEqual(G.stampedIn(st, 1), ["p1", "p2"]);
+  assert.deepEqual(G.pulls(st, 1).map((x) => x.pid), ["p1", "p2"]);
+  const pc = G.postcard(st, 1);
+  assert.deepEqual(pc.stamped, ["p1", "p2"]);
+  assert.deepEqual(pc.firstWords, [{ pid: "p1", word: "pinecone" }, { pid: "p2", word: "📷" }]);
+  assert.deepEqual(pc.words, [{ pid: "p1", word: "coffee" }]);
+  // Late from the catch-up: its own mark, apart from Thursday's.
+  st = G.late(st, "p2", 1, "d");
+  assert.ok(G.isLate(st, "p2", 1, "d") && !G.isLate(st, "p2", 1, "b"));
+  // Only a Thursday kickoff has one.
+  const wed = G.newCrew({ crewId: "wed12345", today: "2026-12-16", host: "p1", cat: 1, name: "Sam" });
+  assert.throws(() => G.firstBounty(wed, "p1", "x"), /no first-day bounty/);
+});

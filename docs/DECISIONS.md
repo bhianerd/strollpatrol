@@ -283,3 +283,9 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **What:** the iMessage app now passes the chat to the page. When the same chat, player and day open again, the page keeps what's on screen (merged with anything newer from the bubble). A different chat or day starts fresh as before. Opening from a bubble also saves this phone's copy right away.
 - **Checks:** `test/voice.test.js` (reopening the same chat keeps the trail and the take, a different chat starts fresh, a bubble-only crew is saved), and `native/scripts/sim/voice.py`, now in the Cloud Mac "voice" and "all" runs, which reopens the same chat after recording with the real recorder and checks the week, the crew and the take.
 - **Version:** 0.9.2 build 18 (PR 10's prize cards hold 0.9.3 build 19).
+
+## 2026-12-17 · 0.9.4 (build 20) · first-day bounty
+
+- **A Thursday kickoff shows that day's bounty on the trailhead.** Abs started a crew on Thursday Dec 17 and asked to "enable the bounties too". The build 6 week stays as it is (kickoff is the trailhead, the lead-in days are quiet, week 1 runs Monday to Sunday); only the kickoff day's own Thursday gets its bounty, under the join and guesses.
+- **Its own slot, `d` in week 1.** Week 1 also has its regular Thursday bounty a week later (`b`), so the first-day word can't share it. `d` stamps week 1 (weekly pull, "Stamped by"), shows on week 1's postcard as "First-day words", has its own late mark, and gets its own day in the look-back.
+- **Catch-up until week 1's postcard,** like any missed step: "First-day bounty" in "Missed a day this week?" from the day after kickoff. Older builds in the same chat ignore `d`, so a friend whose only week 1 stamp is the first-day bounty would miss the pull on an older build's screen.
