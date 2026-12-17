@@ -131,7 +131,8 @@ def has(t): return f'if (!document.getElementById("app").innerText.includes({jso
 def print_deck_shots(shots):
     # The run's artifacts aren't reachable from where the reviewer works, so the card and binder
     # screenshots also go in the log: small JPEGs, base64, in lines of "SPSHOT name: ...".
-    for name in sorted(f for f in os.listdir(shots) if f.startswith("deck-")):
+    keep = ("deck-", "catch-", "past-", "mic-", "02b-", "03-", "w4-postcard-friend3", "w3-bounty-friend2")
+    for name in sorted(f for f in os.listdir(shots) if f.startswith(keep) and f.endswith(".png")):
         jpg = os.path.join(shots, name[:-4] + ".jpg")
         subprocess.run(["sips", "-Z", "900", "-s", "format", "jpeg", "-s", "formatOptions", "55", os.path.join(shots, name), "--out", jpg], capture_output=True)
         if not os.path.exists(jpg): continue
@@ -298,7 +299,7 @@ def play(sim, start, days):
                          + 'if (document.querySelectorAll("#app .binder .slot").length !== 50) throw new Error("not 50 slots");'
                          + 'if (document.querySelectorAll("#app .binder .slot.have").length !== 1) throw new Error("not one card");')
                 sim.shot("deck-2-binder")
-                sim.step(d.isoformat(), "Friend 3", "binder card", 'document.querySelector("#app .binder .slot.have").click(); await sleep(600);' + has("You've won this once."))
+                sim.step(d.isoformat(), "Friend 3", "binder card", 'document.querySelector("#app .binder .slot.have").click(); await sleep(600);' + has("You've won this once.") + has("A friend owes you"))
                 sim.shot("deck-3-binder-card")
                 sim.step(d.isoformat(), "Friend 3", "back from binder", tap("← Back to today") + 'if (!document.querySelector("#app .deal-row")) throw new Error("not back on the postcard");')
             if week == 4:
@@ -316,7 +317,8 @@ def play(sim, start, days):
                 sim.step(d.isoformat(), "Friend 3", "dares", 'const n = document.querySelectorAll("#app .deal-row .pcard.r-d").length; if (n !== 2) throw new Error(n + " dares");'
                          + 'document.querySelector("#app .pcard.r-d").scrollIntoView({ block: "center" }); await sleep(2400);')
                 sim.shot("deck-6-dares")
-                sim.step(d.isoformat(), "Friend 2", "swap dare", seat("Friend 2") + tap("Swap my dare (once)") + has("Swapped")
+                sim.step(d.isoformat(), "Friend 2", "swap dare", seat("Friend 2") + tap("Swap my dare (once)")
+                         + 'if (!all("#app .tc.d .tier").some((t) => t.textContent === "Swapped")) throw new Error("dare not swapped");'
                          + 'if (find("Swap my dare (once)")) throw new Error("can swap twice");')
                 sim.step(d.isoformat(), "You", "sees prize card", seat("You") + has("Came true, says Juno") + PRIZE)
                 # Abs's binder after four weeks of pulls and a prize: more cards, each in its tier's color.

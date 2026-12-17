@@ -554,7 +554,7 @@
     return dealt(c.r, {
       cls: c.r, title: c.t, no: "#" + c.n, art: `card-${c.n}${x.alt ? "b" : ""}`, icon: c.i, star: !!x.alt,
       pill: `${c.i} ${c.m === "remote" ? "Remote" : "In person"}`, tier: x.alt ? "★ Alt art" : C.RARITY[c.r],
-      joke: c.j, owe: x.owed ? G.lineFor(x, S.me) : null, foot: `Stroll Patrol · ${c.n} / ${C.CARDS.length}`,
+      joke: c.j, owe: x.owed ? G.lineFor(x, S.me) : C.owes("A friend", "you", c.o), foot: `Stroll Patrol · ${c.n} / ${C.CARDS.length}`,
     }, o, c.n);
   }
 
