@@ -88,6 +88,29 @@ class Sim:
         subprocess.run(["xcrun", "simctl", "io", self.udid, "screenshot", os.path.join(self.out, "shots", name + ".png")], capture_output=True)
 
 
+class JsdomSim(Sim):
+    """The same steps against the Playground page in jsdom (no simulator, no pictures): checks the script itself."""
+    def __init__(self, out):
+        self.out, self.t0, self.issues, self.shots = out, time.time(), [], []
+        os.makedirs(out, exist_ok=True)
+        self.log = open(os.path.join(out, "log.jsonl"), "w")
+        self.node = subprocess.Popen(["node", os.path.join(os.path.dirname(os.path.abspath(__file__)), "jsdom_driver.js")],
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+
+    def js(self, body, timeout=30):
+        self.node.stdin.write(json.dumps(PRELUDE + body) + "\n"); self.node.stdin.flush()
+        a = json.loads(self.node.stdout.readline())
+        if a["errors"]: self.issues.append("page errors: " + "; ".join(a["errors"])[:300])
+        if not a["ok"]: raise RuntimeError(a["err"])
+        r = a["r"]
+        if isinstance(r, str):
+            try: return json.loads(r)
+            except ValueError: return r
+        return r
+
+    def shot(self, name): self.shots.append(name)
+
+
 SEATS = ["You", "Friend 2", "Friend 3"]
 NAMES = {"You": "Abs", "Friend 2": "Mo", "Friend 3": "Juno"}
 CATS = {"You": "Orange cat", "Friend 2": "Black cat", "Friend 3": "Calico cat"}
@@ -98,8 +121,9 @@ def tap(t): return f"await tap({json.dumps(t)});"
 def typ(ph, v): return f"await type({json.dumps(ph)}, {json.dumps(v)});"
 def nochips(): return 'if (document.querySelector("#app .chips")) throw new Error("sample guesses are back on the guess screen");'
 # The prize card's label is uppercased by CSS, and innerText follows it, so look for the card itself.
-PRIZE = 'if (!document.querySelector("#app .prize p")) throw new Error("no prize card");'
-def MINE(t): return f'const yg = document.querySelector("#app .yourguess p"); if (!yg || yg.textContent !== {json.dumps(t)}) throw new Error("own guess not shown: " + (yg ? yg.textContent : "none"));'
+PRIZE = 'if (!document.querySelector("#app .prize .tc img.scene")) throw new Error("no prize card");'
+def MINE(t): return f'const yg = document.querySelector("#app .yourguess"); if (!yg || !yg.textContent.includes({json.dumps(t)})) throw new Error("own guess not shown: " + (yg ? yg.textContent : "none"));'
+def tapLike(t, optional=False): return f'{{ const b = all("#app button").find((x) => x.innerText.trim().startsWith({json.dumps(t)})); if (b) {{ b.scrollIntoView({{ block: "center" }}); await sleep(350); b.click(); await sleep(650); }} else if (!{json.dumps(optional)}) throw new Error("no button like: " + {json.dumps(t)}); }}'
 def has(t): return f'if (!document.getElementById("app").innerText.includes({json.dumps(t)})) throw new Error("not on screen: " + {json.dumps(t)});'
 
 
@@ -117,14 +141,20 @@ def print_deck_shots(shots):
 
 def main():
     a = argparse.ArgumentParser()
-    a.add_argument("--udid", required=True); a.add_argument("--start", default="2026-12-18")
+    a.add_argument("--udid", default=""); a.add_argument("--jsdom", action="store_true", help="check the script in jsdom, no simulator"); a.add_argument("--start", default="2026-12-18")
     a.add_argument("--days", type=int, default=0, help="0 = through the week-4 postcard")
     a.add_argument("--out", required=True)
     o = a.parse_args()
     out = os.path.expanduser(o.out); os.makedirs(out, exist_ok=True)
 
-    sim = Sim(o.udid, out)
     start = dt.date.fromisoformat(o.start)
+    if o.jsdom:
+        sim = JsdomSim(out)
+        sim.js(f"await SP_PLAY.start({{ today: {json.dumps(o.start)} }}); return 'ok';")
+        play(sim, start, o.days)
+        print("\n".join(sim.issues)); print(f"\n{len(sim.issues)} issue(s), {len(sim.shots)} shots")
+        sys.exit(1 if sim.issues else 0)
+    sim = Sim(o.udid, out)
     with open(os.path.join(sim.docs, "sp-today.txt"), "w") as f: f.write(o.start)
     subprocess.run(["xcrun", "simctl", "terminate", o.udid, APP], capture_output=True)
     subprocess.run(["xcrun", "simctl", "launch", o.udid, APP], capture_output=True, check=True)
@@ -144,16 +174,23 @@ def main():
 
 
 def play(sim, start, days):
-    # Kickoff day: You start the trail, Friend 2 joins and skips the guess, Friend 3 joins with a guess.
+    # Kickoff day: You start the trail, Friend 2 joins and skips the guesses, Friend 3 joins and guesses about
+    # each friend, then You add guesses about the two who joined.
     d0 = start.isoformat()
     sim.step(d0, "You", "start screen", seat("You")); sim.shot("00-start-cat-picker")
     sim.step(d0, "You", "pick cat + name", tap(CATS["You"]) + typ("What friends call you", "Abs") + tap("Next"))
-    sim.step(d0, "You", "seal typed guess", has("For example: someone will finally win at pickleball.") + nochips()
-             + typ("Type any guess you like", "We actually do a call") + tap("Seal it and send")); sim.shot("01-trailhead-you")
-    sim.step(d0, "Friend 2", "join, skip guess", seat("Friend 2") + tap(CATS["Friend 2"]) + typ("What friends call you", "Mo") + tap("Next") + tap("Skip the guess for now"))
+    sim.step(d0, "You", "start the trail", tap("Start the trail")); sim.shot("01-trailhead-you")
+    sim.step(d0, "Friend 2", "join, skip guesses", seat("Friend 2") + tap(CATS["Friend 2"]) + typ("What friends call you", "Mo") + tap("Next")
+             + has("For example: Rowan will finally win at pickleball.") + nochips() + tap("Skip the guesses for now"))
     sim.step(d0, "Friend 3", "join cat picker", seat("Friend 3")); sim.shot("02-join-taken-cats")
-    sim.step(d0, "Friend 3", "join, typed guess", tap(CATS["Friend 3"]) + typ("What friends call you", "Juno") + tap("Next")
-             + typ("Type any guess you like", "Someone adopts a real cat") + tap("Seal it and send"))
+    sim.step(d0, "Friend 3", "join, guess per friend", tap(CATS["Friend 3"]) + typ("What friends call you", "Juno") + tap("Next")
+             + typ("Your guess about Abs", "Abs finally beats Mo at pickleball") + typ("Your guess about Mo", "Mo adopts a real cat"))
+    sim.shot("02b-join-guess-each-friend")
+    sim.step(d0, "Friend 3", "seal and send", tap("Seal them and send"))
+    sim.step(d0, "You", "guess about friends", seat("You") + tapLike("Make your guesses about") + nochips()
+             + typ("Your guess about Mo", "Mo bakes us bread") + typ("Your guess about Juno", "Juno runs a 10K") + tap("Seal them")
+             + has("Sealed. Nobody else sees them until week 4.") + MINE("Juno runs a 10K"))
+    sim.shot("03-you-guesses-sealed")
 
     week_of = {}
     day = 1
@@ -166,36 +203,63 @@ def play(sim, start, days):
         except Exception: sim.issues.append(f"{d} could not read beat from bar: {bar!r}"); break
         n = week_of.setdefault((week, beat), 0); week_of[(week, beat)] += 1
         tag = f"w{week}-{beat}" + (f"-{n + 1}" if n else "")
+        if day == 1:
+            # The trail mic says what it does, with a one-time hint the first time it shows.
+            sim.step(d.isoformat(), "You", "mic line + hint", 'document.querySelector("#app .card.mic").scrollIntoView({ block: "center" }); await sleep(400);'
+                     + has("Leave a voice stamp. Your crew hears it on Sunday's postcard.") + has("New here? Record up to 15 seconds about your day"))
+            sim.shot("mic-1-first-time")
+            sim.step(d.isoformat(), "You", "mic hint away", tap("Got it") + 'if (document.querySelector("#app .michint")) throw new Error("hint still there");'
+                     + has("Leave a voice stamp. Your crew hears it on Sunday's postcard.") + 'document.querySelector("#app .card.mic").scrollIntoView({ block: "center" }); await sleep(400);')
+            sim.shot("mic-2-after-got-it")
+            sim.step(d.isoformat(), "Friend 2", "hint stays away", seat("Friend 2") + 'if (document.querySelector("#app .michint")) throw new Error("hint back on the same phone");' + seat("You"))
         if beat == "trail" and n == 0:
             for i, s in enumerate(SEATS):
+                if s == "Friend 2" and week == 2: continue  # Mo misses Monday to Wednesday, catches up Friday
                 body = (seat(s) if s != "You" else "") + typ("A word or a line", ["sunny", "tired but good", "busy!"][i] + f" (w{week})") + tap("Check in")
                 sim.step(d.isoformat(), s, "trail check-in", body)
                 if s == "You": sim.shot(f"{tag}-you")
             sim.shot(f"{tag}-friend3")
+            if week == 3:
+                # Abs looks back at past days: weeks newest first, with Mo's late answers marked.
+                sim.step(d.isoformat(), "You", "look back", seat("You") + tap("🗓 Look back at past days") + has("Past days") + has("Week 2") + has("Week 1")
+                         + has("Mo: rain (w2)") + 'if (!document.querySelector("#app .past .late")) throw new Error("no late mark");' + "window.scrollTo(0,0); await sleep(300);")
+                sim.shot("past-1-top")
+                sim.step(d.isoformat(), "You", "look back, week 2", 'const l = document.querySelector("#app .past .late"); l.scrollIntoView({ block: "center" }); await sleep(400);')
+                sim.shot("past-2-week2-late")
+                sim.step(d.isoformat(), "You", "back to today", tap("← Back to today") + 'if (document.querySelector("#app .past")) throw new Error("still looking back");')
         elif beat == "trail":
             if n == 2: sim.shot(f"{tag}-you")  # Wednesday: already checked in
         elif beat == "bounty":
             for s in SEATS:
                 if s == "Friend 3" and week == 2: continue  # sits out once
+                if s == "Friend 2" and week == 2: continue  # Mo catches up on Friday
                 body = (seat(s) if s != "You" else "")
                 if s == "You": body += 'await tap("📷 Add a photo");'
                 body += typ("One word for your week", {"You": "pinecone", "Friend 2": "coffee", "Friend 3": "fog"}[s]) + tap("Send")
                 sim.step(d.isoformat(), s, "bounty", body)
                 if s == "You": sim.shot(f"{tag}-you")
                 if s == "Friend 2" and week == 3:
-                    # Mo skipped the Trailhead guess and seals it late, on a Thursday of week 3: open any day of the month.
-                    sim.step(d.isoformat(), s, "seal guess late", tap("You skipped your trailhead guess. Seal one now")
-                             + has("One guess about the rest of this month. Sealed until week 4.")
-                             + has("For example: someone will finally win at pickleball.")
-                             + 'if (document.querySelector("#app .card.seal .chips")) throw new Error("sample guesses are back on the seal card");'
-                             + typ("Type any guess you like", "Mo finally learns to bake") + tap("Seal it")
-                             + has("Sealed. Nobody else sees it until week 4."))
+                    # Mo skipped the Trailhead guesses and seals one late, on a Thursday of week 3.
+                    sim.step(d.isoformat(), s, "seal guess late", tapLike("Make your guesses about")
+                             + has("One guess about each friend for the rest of this month. Sealed until week 4.")
+                             + has("For example: Rowan will finally win at pickleball.") + nochips()
+                             + typ("Your guess about Abs", "Abs finally learns to bake") + tap("Seal them")
+                             + has("Sealed. Nobody else sees them until week 4."))
                     sim.shot(f"{tag}-friend2-sealed-late")
-                    # Each friend's own sealed guess stays in view (only to them) when they open the app again.
-                    sim.step(d.isoformat(), "Friend 3", "others' guess stays sealed", seat("Friend 3") + MINE("Someone adopts a real cat")
-                             + 'if (document.getElementById("app").innerText.includes("Mo finally learns to bake")) throw new Error("Mo\'s guess shows to Juno");')
-                    sim.step(d.isoformat(), "Friend 2", "own guess still shown", seat("Friend 2") + MINE("Mo finally learns to bake") + has("Only you can see this until week 4."))
+                    # Each friend's own sealed guesses stay in view (only to them) when they open the app again.
+                    sim.step(d.isoformat(), "Friend 3", "others' guess stays sealed", seat("Friend 3") + MINE("Mo adopts a real cat")
+                             + 'if (document.getElementById("app").innerText.includes("Abs finally learns to bake")) throw new Error("Mo\'s guess shows to Juno");')
+                    sim.step(d.isoformat(), "Friend 2", "own guess still shown", seat("Friend 2") + MINE("Abs finally learns to bake") + has("Only you can see these until week 4."))
         elif beat == "fork":
+            if week == 2:
+                # Mo missed two days and catches up before Sunday: both answers count, marked late.
+                sim.step(d.isoformat(), "Friend 2", "missed two days", seat("Friend 2") + has("Missed a day this week?")
+                         + 'document.querySelector("#app .card.catch").scrollIntoView({ block: "center" }); await sleep(400);')
+                sim.shot("catch-1-missed-two-days")
+                sim.step(d.isoformat(), "Friend 2", "catch up check-in", tap("Mon to Wed check-in") + typ("A word or a line", "rain (w2)") + tap("Check in"))
+                sim.shot("catch-2-checked-in-late")
+                sim.step(d.isoformat(), "Friend 2", "catch up bounty", tapLike("← ", True) + tap("Thursday bounty") + typ("One word for your week", "coffee") + tap("Send")
+                         + tapLike("← ", True) + 'if (document.querySelector("#app .card.catch")) throw new Error("still missing a day");')
             votes = {"You": 0, "Friend 2": 1, "Friend 3": 0}
             for s in SEATS:
                 if s == "Friend 3" and week == 3: continue  # leaves a 1-1 tie for the coin
@@ -214,6 +278,9 @@ def play(sim, start, days):
             sim.shot(f"{tag}-top")
             # Send must show without scrolling (the sticky bar at the bottom of the sheet).
             sim.step(d.isoformat(), "You", "send on screen", 'window.scrollTo(0, 0); await sleep(300); const sb = find("Send the postcard to the chat"); if (!sb) throw new Error("no Send"); const r = sb.getBoundingClientRect(); if (r.top < 0 || r.bottom > window.innerHeight) throw new Error(`Send at ${Math.round(r.top)}-${Math.round(r.bottom)} pt, screen ${window.innerHeight} pt`);')
+            if week == 2:
+                sim.step(d.isoformat(), "You", "late words on postcard", has("Mo: coffee (late)")
+                         + 'const n = document.querySelectorAll("#app .deal-row .pcard.r-c").length; if (n !== 3) throw new Error(n + " pulls, Mo caught up so 3");')
             sim.step(d.isoformat(), "You", "scroll postcard", "window.scrollTo(0, document.documentElement.scrollHeight); await sleep(600);")
             sim.shot(f"{tag}-bottom")
             body = tap("Send the postcard to the chat")
@@ -223,6 +290,7 @@ def play(sim, start, days):
             if week == 1:
                 # The weekly pull: all three stamped, so three common cards are dealt on the postcard.
                 sim.step(d.isoformat(), "Friend 3", "weekly pulls", 'const n = document.querySelectorAll("#app .deal-row .pcard.r-c").length; if (n !== 3) throw new Error(n + " pulls");'
+                         + 'if (!document.querySelector("#app .deal-row .pcard img.scene")) throw new Error("no card art");'
                          + 'document.querySelector("#app .deal-row").scrollIntoView({ block: "center" }); await sleep(2400);')
                 sim.shot("deck-1-weekly-pulls")
                 # Juno's binder: 50 slots, one card in color.
@@ -234,14 +302,22 @@ def play(sim, start, days):
                 sim.shot("deck-3-binder-card")
                 sim.step(d.isoformat(), "Friend 3", "back from binder", tap("← Back to today") + 'if (!document.querySelector("#app .deal-row")) throw new Error("not back on the postcard");')
             if week == 4:
-                # The reveal shows the late guess too, and month 2's guess opens the same day.
-                sim.step(d.isoformat(), "Friend 3", "reveal has late guess", has("Mo: Mo finally learns to bake") + has("Juno: Someone adopts a real cat"))
-                # Juno says Abs's guess came true: a prize card shows on the postcard, the same on Abs's phone.
-                sim.step(d.isoformat(), "Friend 3", "guess came true", tap("Abs's guess came true") + has("Came true, says Juno") + PRIZE
+                # The reveal goes person by person and shows the late guess too.
+                sim.step(d.isoformat(), "Friend 3", "reveal by person", has("About Abs") + has("About Mo") + has("About you")
+                         + has("Mo: Abs finally learns to bake") + has("You: Abs finally beats Mo at pickleball") + has("Abs: Juno runs a 10K"))
+                sim.shot(f"{tag}-friend3-reveal")
+                # Juno says Abs's guess about Juno came true: a prize card shows on the postcard, the same on Abs's phone.
+                sim.step(d.isoformat(), "Friend 3", "guess came true", tap("Abs's guess came true") + has("Came true, says You") + PRIZE
                          + 'if (all("button").some((b) => b.textContent === "Juno\'s guess came true")) throw new Error("Juno can vouch for their own guess");')
                 sim.shot(f"{tag}-friend3-prize")
                 sim.step(d.isoformat(), "Friend 3", "prize card dealt", 'document.querySelector("#app .prize").scrollIntoView({ block: "center" }); await sleep(2400);')
                 sim.shot("deck-4-prize-card")
+                # Mo's and Juno's guesses all missed, so each draws one dare, and Mo swaps theirs once.
+                sim.step(d.isoformat(), "Friend 3", "dares", 'const n = document.querySelectorAll("#app .deal-row .pcard.r-d").length; if (n !== 2) throw new Error(n + " dares");'
+                         + 'document.querySelector("#app .pcard.r-d").scrollIntoView({ block: "center" }); await sleep(2400);')
+                sim.shot("deck-6-dares")
+                sim.step(d.isoformat(), "Friend 2", "swap dare", seat("Friend 2") + tap("Swap my dare (once)") + has("Swapped")
+                         + 'if (find("Swap my dare (once)")) throw new Error("can swap twice");')
                 sim.step(d.isoformat(), "You", "sees prize card", seat("You") + has("Came true, says Juno") + PRIZE)
                 # Abs's binder after four weeks of pulls and a prize: more cards, each in its tier's color.
                 sim.step(d.isoformat(), "You", "binder at week 4", 'document.querySelector("#app .binderbtn").click(); await sleep(500);'
@@ -250,9 +326,9 @@ def play(sim, start, days):
                 sim.shot("deck-5-binder-week4")
                 sim.step(d.isoformat(), "You", "back from binder", tap("← Back to today"))
                 sim.step(d.isoformat(), "Friend 3", "back to Juno", seat("Friend 3"))
-                sim.step(d.isoformat(), "Friend 3", "seal month 2 guess", tap("Seal a guess for weeks 5 to 8")
-                         + typ("Type any guess you like", "We all meet up in person") + tap("Seal it")
-                         + has("Sealed. Nobody else sees it until week 8."))
+                sim.step(d.isoformat(), "Friend 3", "seal month 2 guess", tapLike("Seal guesses for weeks 5 to 8")
+                         + typ("Your guess about Abs", "We all meet up in person") + tap("Seal them")
+                         + has("Sealed. Nobody else sees them until week 8."))
                 sim.shot(f"{tag}-friend3-month2")
             if week >= 4: break
         day += 1
