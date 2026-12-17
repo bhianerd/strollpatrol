@@ -7,7 +7,16 @@ What to Test:
 - Stroll Patrol is a Messages-only app again, like build 11. If TestFlight said "an iMessage version of this app is already installed" for builds 12 or 14, this build installs normally over build 11 or older.
 - There's no Stroll Patrol icon on your home screen. The game is in Messages: open a group chat, tap the apps button (+) and pick Stroll Patrol.
 - The trail mic: tap "Record a voice stamp" and allow the microphone when asked. Record a few seconds, play it back and tap "Save for Sunday". If Stroll Patrol closes when you tap Record, say so in your feedback.
+- The month's guess (the Trailhead prediction) has no tappable sample guesses: type any guess you like in the box. This came in build 15.
 - Everything else plays as in build 11.
+
+## 0.8.9 (build 15)
+
+What to Test:
+
+- The month's guess (the Trailhead prediction) no longer shows tappable sample guesses. Type any guess you like in the box. One example sits under the question in plain words, so it's clear the box takes anything.
+- The same goes for "Seal one now" on a day's card when you skipped the guess or joined late.
+- Everything else plays as in build 14.
 
 ## 0.8.8 (build 14)
 

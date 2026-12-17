@@ -96,6 +96,7 @@ CATS = {"You": "Orange cat", "Friend 2": "Black cat", "Friend 3": "Calico cat"}
 def seat(name): return f'await tap({json.dumps(name)}, "#pg");'
 def tap(t): return f"await tap({json.dumps(t)});"
 def typ(ph, v): return f"await type({json.dumps(ph)}, {json.dumps(v)});"
+def nochips(): return 'if (document.querySelector("#app .chips")) throw new Error("sample guesses are back on the guess screen");'
 def has(t): return f'if (!document.getElementById("app").innerText.includes({json.dumps(t)})) throw new Error("not on screen: " + {json.dumps(t)});'
 
 
@@ -132,11 +133,12 @@ def play(sim, start, days):
     d0 = start.isoformat()
     sim.step(d0, "You", "start screen", seat("You")); sim.shot("00-start-cat-picker")
     sim.step(d0, "You", "pick cat + name", tap(CATS["You"]) + typ("What friends call you", "Abs") + tap("Next"))
-    sim.step(d0, "You", "seal guess (chip)", tap("We actually do a call") + tap("Seal it and send")); sim.shot("01-trailhead-you")
+    sim.step(d0, "You", "seal typed guess", has("For example: someone will finally win at pickleball.") + nochips()
+             + typ("Type any guess you like", "We actually do a call") + tap("Seal it and send")); sim.shot("01-trailhead-you")
     sim.step(d0, "Friend 2", "join, skip guess", seat("Friend 2") + tap(CATS["Friend 2"]) + typ("What friends call you", "Mo") + tap("Next") + tap("Skip the guess for now"))
     sim.step(d0, "Friend 3", "join cat picker", seat("Friend 3")); sim.shot("02-join-taken-cats")
     sim.step(d0, "Friend 3", "join, typed guess", tap(CATS["Friend 3"]) + typ("What friends call you", "Juno") + tap("Next")
-             + typ("Something you think will happen", "Someone adopts a real cat") + tap("Seal it and send"))
+             + typ("Type any guess you like", "Someone adopts a real cat") + tap("Seal it and send"))
 
     week_of = {}
     day = 1
@@ -169,7 +171,9 @@ def play(sim, start, days):
                     # Mo skipped the Trailhead guess and seals it late, on a Thursday of week 3: open any day of the month.
                     sim.step(d.isoformat(), s, "seal guess late", tap("You skipped your trailhead guess. Seal one now")
                              + has("One guess about the rest of this month. Sealed until week 4.")
-                             + typ("Something you think will happen", "Mo finally learns to bake") + tap("Seal it")
+                             + has("For example: someone will finally win at pickleball.")
+                             + 'if (document.querySelector("#app .card.seal .chips")) throw new Error("sample guesses are back on the seal card");'
+                             + typ("Type any guess you like", "Mo finally learns to bake") + tap("Seal it")
                              + has("Sealed. Nobody sees it until week 4."))
                     sim.shot(f"{tag}-friend2-sealed-late")
         elif beat == "fork":
@@ -201,7 +205,7 @@ def play(sim, start, days):
                 # The reveal shows the late guess too, and month 2's guess opens the same day.
                 sim.step(d.isoformat(), "Friend 3", "reveal has late guess", has("Mo: Mo finally learns to bake") + has("Juno: Someone adopts a real cat"))
                 sim.step(d.isoformat(), "Friend 3", "seal month 2 guess", tap("Seal a guess for weeks 5 to 8")
-                         + typ("Something you think will happen", "We all meet up in person") + tap("Seal it")
+                         + typ("Type any guess you like", "We all meet up in person") + tap("Seal it")
                          + has("Sealed. Nobody sees it until week 8."))
                 sim.shot(f"{tag}-friend3-month2")
             if week >= 4: break
