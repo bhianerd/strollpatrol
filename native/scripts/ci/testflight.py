@@ -110,14 +110,30 @@ def main():
     print("added to Friends")
 
     # 4. Submit for beta app review (friends get it once Apple approves).
-    st, r = asc.call("POST", "/betaAppReviewSubmissions",
-                     {"data": {"type": "betaAppReviewSubmissions", "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}})
-    if st == 409 and "already" in json.dumps(r).lower():
-        print("beta review was already submitted")
-    elif st not in (200, 201):
-        sys.exit(f"beta review submission failed: {st} {r}")
-    else:
-        print("submitted for beta review:", r["data"]["attributes"].get("betaReviewState"))
+    # Right after processing, Apple can still say the build isn't ready (422 INVALID_QC_STATE),
+    # so look at its TestFlight state and try again for a while before giving up.
+    end = time.time() + o.wait_minutes * 60
+    while True:
+        st, r = asc.call("POST", "/betaAppReviewSubmissions",
+                         {"data": {"type": "betaAppReviewSubmissions", "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}})
+        if st == 409 and "already" in json.dumps(r).lower():
+            print("beta review was already submitted"); break
+        if st in (200, 201):
+            print("submitted for beta review:", r["data"]["attributes"].get("betaReviewState")); break
+        _, d = asc.call("GET", f"/builds/{build_id}/buildBetaDetail")
+        a = (d.get("data") or {}).get("attributes", {})
+        _, s = asc.call("GET", f"/builds/{build_id}/betaAppReviewSubmission")
+        sub = ((s or {}).get("data") or {}).get("attributes", {}).get("betaReviewState")
+        print(f"beta review not accepted yet: {st}; internal {a.get('internalBuildState')}, "
+              f"external {a.get('externalBuildState')}, submission {sub}", flush=True)
+        if sub or a.get("externalBuildState") in ("WAITING_FOR_BETA_REVIEW", "IN_BETA_REVIEW",
+                                                     "BETA_APPROVED", "IN_BETA_TESTING", "READY_FOR_BETA_TESTING"):
+            print("beta review was already submitted"); break
+        if a.get("externalBuildState") == "MISSING_EXPORT_COMPLIANCE":
+            sys.exit("the build is missing export compliance in App Store Connect")
+        if time.time() > end:
+            sys.exit(f"beta review submission failed: {st} {r}")
+        time.sleep(60)
 
 
 if __name__ == "__main__":
