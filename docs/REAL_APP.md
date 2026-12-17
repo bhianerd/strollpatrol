@@ -3,13 +3,13 @@
 Stroll Patrol as a game a friend group plays inside their iMessage chat. Plan agreed Dec 12, 2026.
 
 ## Shape
-- `native/`: XcodeGen project. The shipped app is iMessage-only: a Messages extension (the game, in the iMessage app drawer) in a stub containing app with no home screen icon (from 0.8.3). Trail Playground, which plays a week alone with scripted friends, is a separate test app (TrailPlayground scheme) for the simulator scripts and is never uploaded.
+- `native/`: XcodeGen project. The shipped app is a Messages extension (the game, in the iMessage app drawer) in a one-screen containing app that only says the game is in Messages (from 2026-12-16; 0.8.3 to 0.8.4 used Apple's Messages stub, which can't run on a Mac). Trail Playground, which plays a week alone with scripted friends, is a separate test app (TrailPlayground scheme) for the simulator scripts and is never uploaded.
 - `web/`: the game's screens (cards and sheets from the prototype), bundled into the app and run in a web view inside the extension. All art is bundled; nothing loads from a path outside the app or from the network.
 - `core/`: the rules (`game.js`), the words and places (`content.js`) and the bubble link format (`codec.js`). Pure JavaScript, tested in Node on every PR.
 
 ## What friends see
 1. Someone taps Start a crew in the iMessage drawer. One bubble lands in the chat.
-2. Each friend taps it, picks a cat nobody else has, and seals a Trailhead guess or skips.
+2. Each friend taps it, picks a cat nobody else has, and seals a Trailhead guess or skips (a skipped or late guess can be sealed from any day's card until that month's reveal; each month has its own).
 3. Each day, the first person to open the app posts that day's card: trail card (Mon to Wed), Thursday bounty (a photo goes into the chat as a normal photo), Friday fork (picks Sunday's place), Saturday Campfire (three questions, gentle to deep, or sit out unseen), Sunday postcard.
 4. Each card is one bubble that updates in place, showing faces of who joined in, never who's missing.
 

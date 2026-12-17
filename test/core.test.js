@@ -226,3 +226,80 @@ test("a worst-case crew still fits one bubble by dropping last week from the lin
   const back = await X.decode(token);
   assert.equal(back.p.A1B2C3D4.w[2].a, st.p.A1B2C3D4.w[2].a);
 });
+
+// ---------- the month's guess stays open ----------
+// Sunday Dec 13 2026 kickoff: week 1 is Mon 14 to Sun 20, week 4 ends Sun Jan 10, week 8 ends Sun Feb 7.
+const SUN = "2026-12-13";
+const sunCrew = () => {
+  let st = G.newCrew({ crewId: "abc12345", today: SUN, host: "p1", cat: 1, name: "Sam" });
+  st = G.join(st, "p2", { cat: 2, name: "Lee" });
+  return G.join(st, "p3", { cat: 3, name: "Kit" });
+};
+
+test("the month's guess is open every day: the rest of month 1, then month 2 from the reveal Sunday", () => {
+  const at = (n) => G.guessWindow(SUN, G.addDays(SUN, n));
+  assert.deepEqual(at(0), { month: 1, reveal: 4, fresh: true }); // the Trailhead
+  assert.deepEqual(at(3), { month: 1, reveal: 4, fresh: true }); // week 1
+  assert.deepEqual(at(17), { month: 1, reveal: 4, fresh: false }); // week 3 Wednesday: the rest of the month
+  assert.deepEqual(at(27), { month: 1, reveal: 4, fresh: false }); // week 4 Saturday, the day before the reveal
+  assert.deepEqual(at(28), { month: 2, reveal: 8, fresh: true }); // week 4 Sunday: month 1 unseals, month 2 opens
+  assert.deepEqual(at(29), { month: 2, reveal: 8, fresh: true }); // week 5 Monday
+  assert.deepEqual(at(40), { month: 2, reveal: 8, fresh: false }); // week 6
+  assert.deepEqual(at(56), { month: 3, reveal: 12, fresh: true }); // week 8 Sunday
+  // A Thursday kickoff's lead-in days are week 1, so the whole month is still ahead.
+  assert.deepEqual(G.guessWindow("2026-12-17", "2026-12-19"), { month: 1, reveal: 4, fresh: true });
+  assert.equal(C.TRAILHEAD.ask(true, 4), C.TRAILHEAD.q);
+  assert.match(C.TRAILHEAD.ask(false, 8), /rest of this month\. Sealed until week 8\./);
+});
+
+test("a late guess reveals with the month it was sealed for, and each month reveals only its own", () => {
+  let st = sunCrew();
+  st = G.seal(st, "p1", "We actually do a call"); // at the Trailhead
+  st = G.seal(st, "p2", "Someone visits someone", G.guessWindow(SUN, G.addDays(SUN, 27)).month); // late: week 4 Saturday
+  assert.deepEqual(G.sealed(st), ["p1", "p2"]);
+  assert.deepEqual(G.postcard(st, 4).reveal.map((g) => g.guess), ["We actually do a call", "Someone visits someone"]);
+  // Month 2: Kit (who never guessed) and Sam both seal; month 1's guesses don't come back on week 8.
+  st = G.seal(st, "p3", "Kit finally visits", 2);
+  st = G.seal(st, "p1", "Lee learns to bake", 2);
+  assert.equal(st.p.p1.th, "We actually do a call", "month 1's guess keeps its old place for older builds");
+  assert.deepEqual(G.sealed(st, 2), ["p1", "p3"]);
+  assert.deepEqual(G.postcard(st, 8).reveal, [{ pid: "p1", name: "Sam", guess: "Lee learns to bake" }, { pid: "p3", name: "Kit", guess: "Kit finally visits" }]);
+  assert.equal(G.postcard(st, 5).reveal, null);
+  assert.deepEqual(G.postcard(st, 12).reveal, [], "month 3: nobody sealed one");
+  // Sealing "" (skip) for month 2 leaves no entry behind.
+  assert.equal(G.guessOf(G.seal(st, "p2", "", 2), "p2", 2), "");
+  assert.equal(G.seal(st, "p2", "", 2).p.p2.g, undefined);
+});
+
+test("the link drops guesses from months that already revealed", () => {
+  let st = sunCrew();
+  st = G.seal(st, "p1", "month one");
+  st = G.seal(st, "p1", "month two", 2);
+  st = G.seal(st, "p1", "month three", 3);
+  assert.equal(G.trim(st, 4).p.p1.th, "month one");
+  assert.deepEqual(G.trim(st, 4).p.p1.g, { 2: "month two", 3: "month three" });
+  assert.equal(G.trim(st, 8).p.p1.th, undefined);
+  assert.deepEqual(G.trim(st, 8).p.p1.g, { 2: "month two", 3: "month three" }, "the week-8 reveal still has month 2");
+  assert.deepEqual(G.trim(st, 9).p.p1.g, { 3: "month three" });
+  // Merging keeps the newer entry whole, guesses and all.
+  const other = G.trailWord(sunCrew(), "p1", 1, "hi");
+  assert.equal(G.merge(other, st).p.p1.g[2], "month two");
+});
+
+test("a worst-case crew with two open months of guesses still fits one bubble", async () => {
+  let st = G.newCrew({ crewId: "abc12345", today: SUN, host: "A1B2C3D4", cat: 1, name: "Samantha Long" });
+  ["E5F6A7B8", "C9D0E1F2", "A3B4C5D6"].forEach((p, i) => { st = G.join(st, p, { cat: i + 2, name: "Friendname" + i }); });
+  let seed = 11; const r = (n) => Array.from({ length: n }, () => { seed = (seed * 48271) % 2147483647; return "abcdefghijklmnopqrstuvwxyzABCDEFGHIJ ?!"[seed % 40]; }).join("");
+  for (const p of G.crew(st)) {
+    for (const m of [1, 2, 3]) st = G.seal(st, p, r(120), m);
+    for (const w of [7, 8]) {
+      st = G.trailWord(st, p, w, r(60)); st = G.bounty(st, p, w, r(24)); st = G.vote(st, p, w, 1);
+      st = G.uphill(st, p, w, r(140)); st = G.campfire(st, p, w, { q: 2, text: r(280), ok: true });
+    }
+  }
+  const token = await X.encodeForLink(st, 8, G);
+  assert.ok(token.length <= X.BUDGET);
+  const back = await X.decode(token);
+  assert.equal(back.p.A1B2C3D4.g[2], st.p.A1B2C3D4.g[2]);
+  assert.equal(back.p.A1B2C3D4.w[8].a, st.p.A1B2C3D4.w[8].a);
+});

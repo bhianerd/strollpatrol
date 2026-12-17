@@ -31,6 +31,8 @@
 
   const TRAILHEAD = {
     q: "One guess about the next 4 weeks. Sealed until week 4.",
+    // The ask for any month: the whole month ahead, or only the rest of it for a guess sealed late.
+    ask: (fresh, reveal) => `One guess about ${fresh ? "the next 4 weeks" : "the rest of this month"}. Sealed until week ${reveal}.`,
     chips: ["Someone picks up a new hobby", "We actually do a call", "Someone visits someone"],
     limit: 120,
   };
