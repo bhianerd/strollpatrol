@@ -330,7 +330,9 @@
     const lines = Object.entries(mine).map(([a, g]) => h("p", {}, h("b", {}, `About ${G.nameOf(S.st, a)}: `), g));
     if (legacy) lines.push(h("p", {}, legacy));
     return h("div", { class: "card yourguess" }, h("b", {}, lines.length > 1 ? "Your sealed guesses" : "Your sealed guess"), lines,
-      h("p", { class: "fine" }, S.sent === "seal" ? `Sealed. Nobody else sees them until week ${reveal}.` : `Only you can see these until week ${reveal}.`));
+      h("p", { class: "fine" }, lines.length > 1
+        ? (S.sent === "seal" ? `Sealed. Nobody else sees them until week ${reveal}.` : `Only you can see these until week ${reveal}.`)
+        : (S.sent === "seal" ? `Sealed. Nobody else sees it until week ${reveal}.` : `Only you can see this until week ${reveal}.`)));
   }
 
   // On every day's screen: your sealed guesses, and a way to guess about any friend you haven't yet

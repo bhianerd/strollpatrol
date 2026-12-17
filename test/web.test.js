@@ -366,7 +366,7 @@ test("the month's guesses stay open: one about each friend, a late joiner, cards
   await click(t.d, "Make your guesses about Sam and Lee");
   await type(t.w, box(t.d, "Sam"), "Sam visits someone");
   await click(t.d, "Seal them");
-  assert.match(text(t.d), /Sealed\. Nobody else sees them until week 4\./);
+  assert.match(text(t.d), /Sealed\. Nobody else sees it until week 4\./);
   assert.match(text(t.d), /Add a guess about Lee/, "the friend left out can still get a guess");
   const sealBubble = sends[sends.length - 1].bubble;
   assert.strictEqual(sealBubble.caption, "Guesses got sealed");
@@ -390,7 +390,7 @@ test("the month's guesses stay open: one about each friend, a late joiner, cards
   // Your own sealed guesses stay in view, so nobody forgets them before the reveal, and only you see them.
   await seat(t, 2);
   assert.equal(t.d.querySelector(".yourguess p").textContent, "About Sam: Sam visits someone");
-  assert.match(text(t.d), /Only you can see these until week 4\./);
+  assert.match(text(t.d), /Only you can see this until week 4\./);
   await seat(t, 1);
   assert.deepEqual([...t.d.querySelectorAll(".yourguess p:not(.fine)")].map((p) => p.textContent), ["About Sam: Sam actually does a call", "About Kit: Kit picks up a new hobby"]);
   assert.doesNotMatch(text(t.d), /Sam visits someone|Lee finally wins at chess/, "friends' guesses stay sealed");

@@ -223,7 +223,7 @@ def play(sim, start, days):
             if week == 3:
                 # Abs looks back at past days: weeks newest first, with Mo's late answers marked.
                 sim.step(d.isoformat(), "You", "look back", seat("You") + tap("🗓 Look back at past days") + has("Past days") + has("Week 2") + has("Week 1")
-                         + has("Mo: rain (w2)") + 'if (!document.querySelector("#app .past .late")) throw new Error("no late mark");' + "window.scrollTo(0,0); await sleep(300);")
+                         + has("Mo: rain (w2)") + has("Abs: picked") + has("Abs: I'll bring snacks") + 'if (!document.querySelector("#app .past .late")) throw new Error("no late mark");' + "window.scrollTo(0,0); await sleep(300);")
                 sim.shot("past-1-top")
                 sim.step(d.isoformat(), "You", "look back, week 2", 'const l = document.querySelector("#app .past .late"); l.scrollIntoView({ block: "center" }); await sleep(400);')
                 sim.shot("past-2-week2-late")
@@ -245,12 +245,12 @@ def play(sim, start, days):
                              + has("One guess about each friend for the rest of this month. Sealed until week 4.")
                              + has("For example: Rowan will finally win at pickleball.") + nochips()
                              + typ("Your guess about Abs", "Abs finally learns to bake") + tap("Seal them")
-                             + has("Sealed. Nobody else sees them until week 4."))
+                             + has("Sealed. Nobody else sees it until week 4."))
                     sim.shot(f"{tag}-friend2-sealed-late")
                     # Each friend's own sealed guesses stay in view (only to them) when they open the app again.
                     sim.step(d.isoformat(), "Friend 3", "others' guess stays sealed", seat("Friend 3") + MINE("Mo adopts a real cat")
                              + 'if (document.getElementById("app").innerText.includes("Abs finally learns to bake")) throw new Error("Mo\'s guess shows to Juno");')
-                    sim.step(d.isoformat(), "Friend 2", "own guess still shown", seat("Friend 2") + MINE("Abs finally learns to bake") + has("Only you can see these until week 4."))
+                    sim.step(d.isoformat(), "Friend 2", "own guess still shown", seat("Friend 2") + MINE("Abs finally learns to bake") + has("Only you can see this until week 4."))
         elif beat == "fork":
             if week == 2:
                 # Mo missed two days and catches up before Sunday: both answers count, marked late.
@@ -264,7 +264,7 @@ def play(sim, start, days):
             votes = {"You": 0, "Friend 2": 1, "Friend 3": 0}
             for s in SEATS:
                 if s == "Friend 3" and week == 3: continue  # leaves a 1-1 tie for the coin
-                body = (seat(s) if s != "You" else "") + f'await tapNth("#app .vote button", {votes[s]});'
+                body = seat(s) + f'await tapNth("#app .vote button", {votes[s]});'
                 if s == "You": body += typ("Optional", "I'll bring snacks") + tap("Add it")
                 sim.step(d.isoformat(), s, f"fork vote {votes[s]}", body)
                 if s == "You": sim.shot(f"{tag}-you")
@@ -330,7 +330,7 @@ def play(sim, start, days):
                 sim.step(d.isoformat(), "Friend 3", "back to Juno", seat("Friend 3"))
                 sim.step(d.isoformat(), "Friend 3", "seal month 2 guess", tapLike("Seal guesses for weeks 5 to 8")
                          + typ("Your guess about Abs", "We all meet up in person") + tap("Seal them")
-                         + has("Sealed. Nobody else sees them until week 8."))
+                         + has("Sealed. Nobody else sees it until week 8."))
                 sim.shot(f"{tag}-friend3-month2")
             if week >= 4: break
         day += 1
