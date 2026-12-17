@@ -1,0 +1,27 @@
+name: Card preview
+# Renders the card style sheet in headless Chrome and prints the screenshots into the log
+# (base64 "SPSHOT name:" lines, like the simulator runs), so card art can be checked without a Mac.
+on:
+  push:
+    paths: [docs/design/**, native/scripts/art/**, .github/workflows/card-preview.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render
+        run: |
+          set -e
+          CH=$(command -v google-chrome || command -v chromium)
+          for f in docs/design/*.html; do
+            n=$(basename "$f" .html)
+            for mode in plain tilt; do
+              "$CH" --headless=new --no-sandbox --hide-scrollbars --window-size=1160,1400 \
+                --virtual-time-budget=1500 --screenshot="/tmp/$n-$mode.png" "file://$PWD/$f#$mode" >/dev/null 2>&1
+              echo "SPSHOT $n-$mode.png:$(base64 -w0 /tmp/$n-$mode.png)"
+            done
+          done
