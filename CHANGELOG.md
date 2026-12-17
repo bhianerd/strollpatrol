@@ -1,11 +1,20 @@
 # Changelog
 
-## 0.8.7 (build 13)
+## 0.8.9 (build 15)
 
 What to Test:
 
 - The month's guess (the Trailhead prediction) no longer shows tappable sample guesses. Type any guess you like in the box. One example sits under the question in plain words, so it's clear the box takes anything.
 - The same goes for "Seal one now" on a day's card when you skipped the guess or joined late.
+- Everything else plays as in build 14.
+
+## 0.8.8 (build 14)
+
+What to Test:
+
+- The trail mic. On iPhone, tapping "Record a voice stamp" on the trail mic closed Stroll Patrol right away in builds 9 to 12. Now the first tap shows "Open Stroll Patrol". Tap it, then tap "Turn on the trail mic" and allow the microphone. Go back to your group chat, open Stroll Patrol and tap Record again. Record a few seconds, play it back and tap "Save for Sunday".
+- You can also turn the mic on any time from the Stroll Patrol app on your home screen.
+- If Stroll Patrol still closes when you tap Record, say so in your feedback.
 - Everything else plays as in build 12.
 
 ## 0.8.6 (build 12)
