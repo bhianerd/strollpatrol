@@ -61,6 +61,8 @@ async function join(t, i, catName, name, guess) {
   await click(t.d, catName);
   await type(t.w, t.d.querySelector("input[type=text]"), name);
   await click(t.d, "Next");
+  assert.ok(!t.d.querySelector(".chips"), "no tappable sample guesses at the Trailhead");
+  assert.match(t.d.querySelector(".eg").textContent, /^For example: /);
   if (guess) { await type(t.w, t.d.querySelector("textarea"), guess); await click(t.d, "Seal it and send"); }
   else await click(t.d, "Skip the guess for now");
 }
@@ -296,7 +298,9 @@ test("the month's guess stays open: a late joiner, a Saturday-only friend, and a
   await seat(t, 1);
   assert.match(text(t.d), /Campfire/);
   await click(t.d, "You skipped your trailhead guess. Seal one now");
-  await click(t.d, "Someone picks up a new hobby"); // a chip fills the box
+  assert.ok(!t.d.querySelector(".card.seal .chips"), "no tappable sample guesses: they read as the only choices");
+  assert.equal(t.d.querySelector(".card.seal .eg").textContent, require("../core/content.js").TRAILHEAD.eg, "one example in plain words instead");
+  await type(t.w, t.d.querySelector(".card.seal textarea"), "Someone picks up a new hobby");
   await click(t.d, "Seal it");
 
   // Week 4 Sunday: all three guesses unseal, and month 2's guess opens.

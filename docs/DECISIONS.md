@@ -209,3 +209,11 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Likely cause (not proven on a phone):** the first Record tap is the first microphone request. iOS checks the microphone reason in the containing app too, and the containing app (the stub until build 11, the guide app in build 12) had no `NSMicrophoneUsageDescription`, so iOS ends the process instead of asking. The simulator runs never caught it because `scripts/sim/voice.py` grants the mic before it starts.
 - **What:** the containing app now has the microphone reason, a `strollpatrol://mic` URL and a "Trail mic" section with "Turn on the trail mic". In Messages the first Record tap shows "Open Stroll Patrol" instead of asking, and that button opens the app, which asks. The extension asks itself only if the mic is still not asked for after being sent to the app once. Trail Playground is unchanged.
 - **Checks:** `test/voice.test.js` (Record with `askapp` sends nothing and shows the button; the button posts `openapp`; recording works after), and the Native build workflow checks both Info.plists for the microphone reason and the app for the URL scheme. The real check is Abs's iPhone.
+
+## 2026-12-17 · 0.8.9 build 15 · no sample guesses for the month's guess
+
+- **What:** the three tappable sample guesses ("Someone picks up a new hobby", "We actually do a call", "Someone visits someone") are gone from the Trailhead guess screen and from the "Seal one now" card. In their place, one example in plain words under the question: "For example: someone will finally win at pickleball." The box's placeholder now reads "Type any guess you like". Campfire question chips are a different feature and stay.
+- **Why:** Abs: "Can u also remove the sample prompts for the prediction, it makes people think they can only select that", then "Like you say it in text but not a clickable thing, like Michael will finally beat James in pickleball".
+- **Example wording:** Abs's own example names two real friends. The app is for any friend group (Dec 12: no James or Roong in the app), so the example keeps his pickleball idea but names nobody.
+- **Checks:** `test/web.test.js` checks no `.chips` on either guess screen and that the example shows; `native/scripts/sim/month.py` types guesses into the box by its new placeholder.
+- **Version:** 0.8.9 build 15.

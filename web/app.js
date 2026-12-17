@@ -260,8 +260,7 @@
   function guessScreen(starting) {
     const d = S.draft; const win = guessWin();
     const label = () => (ta.value.trim() ? "Seal it and send" : "Send");
-    const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, value: d.guess || "", placeholder: "Something you think will happen", oninput: (e) => { d.guess = e.target.value; sendBtn.textContent = label(); } });
-    const chips = h("div", { class: "chips" }, C.TRAILHEAD.chips.map((t) => h("button", { onclick: () => { d.guess = t; ta.value = t; sendBtn.textContent = label(); } }, t)));
+    const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, value: d.guess || "", placeholder: "Type any guess you like", oninput: (e) => { d.guess = e.target.value; sendBtn.textContent = label(); } });
     const go = async (guess) => {
       let st;
       if (starting) {
@@ -274,7 +273,8 @@
     const sendBtn = h("button", { class: "primary", onclick: () => go(ta.value.trim()) }, label());
     return h("section", {},
       hero("capy-plain.png", "Trailhead", C.TRAILHEAD.ask(win.fresh, win.reveal)),
-      chips, ta, counted(ta, C.TRAILHEAD.limit),
+      h("p", { class: "fine eg" }, C.TRAILHEAD.eg),
+      ta, counted(ta, C.TRAILHEAD.limit),
       sendBtn,
       h("button", { class: "ghost", onclick: () => go("") }, "Skip the guess for now"),
       h("p", { class: "fine" }, `Nobody sees guesses until week ${win.reveal}.`));
@@ -293,9 +293,8 @@
     if (G.guessOf(S.st, S.me, win.month)) return S.sent === "seal" ? h("div", { class: "done" }, `Sealed. Nobody sees it until week ${win.reveal}.`) : null;
     const label = win.month === 1 ? "You skipped your trailhead guess. Seal one now" : `Seal a guess for weeks ${win.reveal - 3} to ${win.reveal}`;
     if (!d.sealOpen) return h("button", { class: "ghost", onclick: () => { d.sealOpen = true; render(); } }, label);
-    const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, value: d.guess || "", placeholder: "Something you think will happen", oninput: (e) => { d.guess = e.target.value; } });
-    const chips = h("div", { class: "chips" }, C.TRAILHEAD.chips.map((t) => h("button", { onclick: () => { d.guess = t; ta.value = t; } }, t)));
-    return h("div", { class: "card seal" }, h("p", { class: "sub" }, C.TRAILHEAD.ask(win.fresh, win.reveal)), chips, ta, counted(ta, C.TRAILHEAD.limit),
+    const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, value: d.guess || "", placeholder: "Type any guess you like", oninput: (e) => { d.guess = e.target.value; } });
+    return h("div", { class: "card seal" }, h("p", { class: "sub" }, C.TRAILHEAD.ask(win.fresh, win.reveal)), h("p", { class: "fine eg" }, C.TRAILHEAD.eg), ta, counted(ta, C.TRAILHEAD.limit),
       h("button", { class: "primary", onclick: () => { if (ta.value.trim()) send(G.seal(S.st, S.me, ta.value, win.month), "seal"); } }, "Seal it"));
   }
 
