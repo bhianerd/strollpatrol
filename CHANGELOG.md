@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 (build 16)
+
+What to Test:
+
+- Prize cards for the month's guess. On the week 4 postcard, under each friend's unsealed guess, tap "(name)'s guess came true" if it happened. You can't do it for your own guess, and "Take back came true" undoes it.
+- A guess that came true gets a prize card the trail draws, like "Kit buys Sam a coffee" or "Kit owes Sam one favor, and Sam picks it". Everyone's phone shows the same card, and a small "guess came true" bubble goes to the chat.
+- The prize cards stay on every day's card through the next four weeks, so nobody forgets who owes what.
+- Everything else plays as in build 15.
+
 ## 0.8.9 (build 15)
 
 What to Test:

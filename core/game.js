@@ -5,6 +5,7 @@
 // State (short keys keep the link small):
 // { v: 1, c: crewId, k: kickoff date, h: host player id,
 //   p: { [pid]: { s: seq, c: cat 1-8, n: name, th: month 1's sealed guess | "", g: { [month 2+]: sealed guess },
+//                 y: { [month]: [pids whose guess this player says came true] },
 //                 w: { [week]: answers } } } }
 // answers: { t: trail word, b: bounty word, f: fork vote 0|1, u: uphill line, q: campfire question 0-2,
 //            a: campfire answer, ok: 1 if the writer OK'd it for the postcard,
@@ -130,6 +131,37 @@
     return edit(st, pid, (e) => { const w = wk(e, week); w.q = q; w.a = clean(text, C.CAMPFIRE_LIMIT); w.ok = ok ? 1 : 0; });
   }
 
+  // A guess came true: on its reveal Sunday a friend vouches for someone else's guess (never their own).
+  // One vouch is enough. `on` false takes it back. Lives in the voucher's own entry, like everything else.
+  function cameTrue(st, pid, month, winner, on = true) {
+    if (pid === winner) throw new Error("not your own guess");
+    if (!guessOf(st, winner, month)) throw new Error("no guess");
+    return edit(st, pid, (e) => {
+      e.y = e.y || {};
+      const list = (e.y[month] || []).filter((x) => x !== winner);
+      if (on) list.push(winner);
+      if (list.length) e.y[month] = list.sort(); else delete e.y[month];
+      if (!Object.keys(e.y).length) delete e.y;
+    });
+  }
+  // Who says a guess came true.
+  const vouchers = (st, month, winner) => crew(st).filter((pid) => ((st.p[pid].y || {})[month] || []).includes(winner));
+  // The month's prize cards: one per guess that came true. The trail draws the card and the friend who
+  // gives it from the crew id, month and winner, so every phone shows the same card.
+  function prizes(st, month) {
+    const out = [];
+    crew(st).forEach((w) => {
+      const by = vouchers(st, month, w).filter((x) => x !== w);
+      if (!by.length) return;
+      const others = crew(st).filter((x) => x !== w);
+      const h = hash(`${st.c}.prize.${month}.${w}`);
+      const giver = others[h % others.length];
+      const card = C.PRIZES[(h >>> 8) % C.PRIZES.length];
+      out.push({ pid: w, name: nameOf(st, w), giver, by, text: card(nameOf(st, giver), nameOf(st, w)) });
+    });
+    return out;
+  }
+
   // Voice stamps: one per player per day (a new one that day replaces it), any day of the week.
   // The audio lives in CloudKit, encrypted with the player's own key `vk`; the link only carries
   // the record id and the length. Stamps stay sealed until Sunday's postcard.
@@ -217,6 +249,8 @@
       const month = monthOf(currentWeek);
       if (month > 1) delete e.th;
       if (e.g) { Object.keys(e.g).forEach((m) => { if (Number(m) < month) delete e.g[m]; }); if (!Object.keys(e.g).length) delete e.g; }
+      // Prize cards stay in the link through the month after their reveal, so the crew can still see who owes what.
+      if (e.y) { Object.keys(e.y).forEach((m) => { if (Number(m) < month - 1) delete e.y[m]; }); if (!Object.keys(e.y).length) delete e.y; }
       if (!e.w) return;
       Object.keys(e.w).forEach((w) => { if (Number(w) <= currentWeek - keep) delete e.w[w]; });
     });
@@ -225,7 +259,7 @@
 
   const api = {
     MAX_CREW, beatOn, isRevealWeek, monthOf, revealWeekOf, guessWindow, guessOf, firstSunday, addDays, daysBetween, weekday, forkPlaces, placeOrder,
-    newCrew, join, seal, trailWord, bounty, vote, uphill, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
+    newCrew, join, seal, cameTrue, vouchers, prizes, trailWord, bounty, vote, uphill, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
     pids, crew, nameOf, who, sealed, freeCats, answers, forkResult, postcard, merge, trim, hash, me,
   };
   root.SP_GAME = api;

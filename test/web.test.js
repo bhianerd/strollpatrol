@@ -311,9 +311,26 @@ test("the month's guess stays open: a late joiner, a Saturday-only friend, and a
   assert.match(text(t.d), /Seal a guess for weeks 5 to 8/);
   sendBarHolds(t.d, "Send the postcard to the chat");
 
+  // Sam says Lee's guess came true: the trail draws Lee a prize card, and the chat hears about it.
+  assert.ok(!t.d.querySelector(".prize"), "no prize card until someone says a guess came true");
+  assert.doesNotMatch(text(t.d), /Sam's guess came true/, "nobody vouches for their own guess");
+  await click(t.d, "Lee's guess came true");
+  const card = t.d.querySelector(".prize p").textContent;
+  assert.match(card, /Lee/);
+  assert.match(text(t.d), /Came true, says Sam/);
+  const said = sends[sends.length - 1].bubble;
+  assert.equal(said.caption, "Lee's guess came true");
+  assert.equal(said.sub, "Prize card: " + card);
+  await seat(t, 1);
+  assert.equal(t.d.querySelector(".prize p").textContent, card, "Lee's phone shows the same card");
+  assert.doesNotMatch(text(t.d), /Lee's guess came true/, "Lee can't vouch for their own guess");
+  sendBarHolds(t.d, "Send the postcard to the chat");
+  await seat(t, 0);
+
   // Week 6 Wednesday: Kit seals month 2's guess; week 8's reveal shows only month 2's guesses.
   await nextDay(t, 17);
   await seat(t, 2);
+  assert.match(text(t.d), new RegExp("Prize cards from weeks 1 to 4" + ".*" + card.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")), "the card stays up the month after");
   await click(t.d, "Seal a guess for weeks 5 to 8");
   assert.match(text(t.d), /One guess about the rest of this month\. Sealed until week 8\./);
   await type(t.w, t.d.querySelector(".card.seal textarea"), "Kit finally bakes bread");

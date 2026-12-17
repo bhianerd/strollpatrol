@@ -140,6 +140,7 @@
     } else if (beat === "campfire") { const d = ids("a"); caption = "Campfire"; sub = `${joinNames(namesOf(st, d))} sat by the fire`; }
     let cats;
     if (beat === "postcard") { const pc = G.postcard(st, week); image = pc.place.art; caption = `Postcard from ${pc.place.name}`; sub = `Week ${week}`; cats = crewCats(st); }
+    if (beat === "cametrue") { const pz = G.prizes(st, G.monthOf(week)).find((x) => extra && x.pid === extra.winner); caption = pz ? `${pz.name}'s guess came true` : "A guess came true"; sub = pz ? `Prize card: ${pz.text}` : "On this week's postcard"; image = "capy-plain.png"; }
     if (beat === "seal") { caption = "A guess got sealed"; sub = `Sealed until week ${G.guessWindow(st.k, S.today).reveal}`; image = "capy-plain.png"; }
     if (extra && extra.caption) caption = extra.caption;
     const b = { key, image, caption, sub, summary: caption };
@@ -172,6 +173,7 @@
     }
     const cu = catchUp(); if (cu) el.insertBefore(cu, el.querySelector(":scope > .sendbar"));
     if (MIC_ON.includes(v)) { const g = sealLater(); if (g) el.insertBefore(g, el.querySelector(":scope > .sendbar")); }
+    if (MIC_ON.includes(v)) { const pz = prizeNote(); if (pz) el.insertBefore(pz, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const m = trailMic(v); if (m) el.insertBefore(m, el.querySelector(":scope > .sendbar")); } // Send stays last
     return el;
   }
@@ -391,7 +393,7 @@
     rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week at " + p.name), h("p", {}, r.votes[0] + r.votes[1] ? `Picked on Friday by ${joinNames(namesOf(S.st, r.faces[r.win]))}${r.tie ? ", after a coin toss" : ""}.` : "The trail picked this one.")));
     if (pc.words.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Thursday words"), h("p", {}, pc.words.map((w) => `${G.nameOf(S.st, w.pid)}: ${w.word}`).join(" · "))));
     pc.lines.forEach((l) => rows.push(h("div", { class: "pbrow" }, h("b", {}, l.name), h("p", { class: "fine", style: "text-align:left" }, l.q), h("p", { class: "quote" }, l.text))));
-    if (pc.reveal) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Trailhead guesses, unsealed"), pc.reveal.length ? pc.reveal.map((g) => h("p", {}, `${g.name}: ${g.guess}`)) : h("p", {}, "Nobody sealed a guess this time.")));
+    if (pc.reveal) rows.push(revealRow(pc, week));
     if (pc.voices.length) rows.push(voiceRow(pc.voices));
     if (pc.stamped.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Stamped by"), faces(pc.stamped)));
     return h("section", { class: "pc" },
@@ -405,6 +407,40 @@
       // a bar that sticks to the bottom of the sheet until you scroll down to where it sits.
       h("div", { class: "sendbar" },
         sent("postcard", "Postcard sent.") || h("button", { class: "primary", onclick: () => send(S.st, "postcard") }, "Send the postcard to the chat")));
+  }
+
+  // The month's guesses, unsealed. Friends say which ones came true (never their own), and each one that
+  // did wins a prize card the trail draws.
+  function revealRow(pc, week) {
+    const m = G.monthOf(week);
+    const won = G.prizes(S.st, m);
+    const vouch = (pid, on) => send(G.cameTrue(S.st, S.me, m, pid, on), "cametrue", { winner: pid });
+    const guess = (g) => {
+      const by = G.vouchers(S.st, m, g.pid);
+      const mine = by.includes(S.me);
+      const prize = won.find((x) => x.pid === g.pid);
+      return h("div", { class: "guess" + (prize ? " came" : "") },
+        h("p", {}, `${g.name}: ${g.guess}`),
+        prize ? h("p", { class: "vouched" }, `Came true, says ${joinNames(namesOf(S.st, by))}`) : null,
+        prize ? h("div", { class: "prize" }, h("b", {}, "Prize card"), h("p", {}, prize.text)) : null,
+        g.pid === S.me ? null
+          : mine ? h("button", { class: "ghost small", onclick: () => vouch(g.pid, false) }, "Take back came true")
+          : h("button", { class: "ghost small", onclick: () => vouch(g.pid, true) }, `${g.name}'s guess came true`));
+    };
+    return h("div", { class: "pbrow" }, h("b", {}, "Trailhead guesses, unsealed"),
+      pc.reveal.length ? [h("p", { class: "fine", style: "text-align:left" }, "Did one come true? Tap it, and the trail draws them a prize card."), ...pc.reveal.map(guess)]
+        : h("p", {}, "Nobody sealed a guess this time."));
+  }
+
+  // The month after a reveal: the prize cards stay on every day's card until they've had a month to happen.
+  function prizeNote() {
+    if (!inCrew()) return null;
+    const { week } = beatNow();
+    const last = G.monthOf(week) - 1;
+    if (last < 1) return null;
+    const won = G.prizes(S.st, last);
+    if (!won.length) return null;
+    return h("div", { class: "card prizes" }, h("b", {}, `Prize cards from weeks ${last * 4 - 3} to ${last * 4}`), won.map((x) => h("p", {}, x.text)));
   }
 
   // ---------- voice stamps ----------

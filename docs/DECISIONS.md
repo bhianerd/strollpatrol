@@ -217,3 +217,14 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Example wording:** Abs's own example names two real friends. The app is for any friend group (Dec 12: no James or Roong in the app), so the example keeps his pickleball idea but names nobody.
 - **Checks:** `test/web.test.js` checks no `.chips` on either guess screen and that the example shows; `native/scripts/sim/month.py` types guesses into the box by its new placeholder.
 - **Version:** 0.8.9 build 15.
+
+## 2026-12-17 · 0.9.0 build 16 · prize cards for a guess that came true
+
+- **What:** on a reveal postcard (week 4, 8, ...), each unsealed guess has a "(name)'s guess came true" button for every friend but the one who guessed it. One friend saying so is enough, and "Take back came true" undoes it. Each guess that came true gets one prize card: the trail picks the card and the friend who gives it (never the winner) from the crew id, month and winner, so every phone shows the same card. The cards stay on every day's card through the next four weeks.
+- **Why:** Abs: "should we have some prize if the guess is right, like by week four, you select the people who got it right, and u give them a card that is random that says buys you dinner, does you a favor, or something, maybe find some references in online".
+- **References:** best-friend coupon books (fill-in-the-blank "bestie vouchers" books of 15 coupons) and family "favor games" where favors are drawn at random. Both keep the favors small and personal, which is where the card list comes from.
+- **Cards (`C.PRIZES`):** coffee, dinner, one favor the winner picks, plan the next hangout around the winner's week, a playlist, a call this week with no rescheduling, cook next time, mail a snack, the winner picks the next movie, the winner wins one argument. Dinner is the only bigger one, kept because Abs named it.
+- **Watch-outs:** nobody vouches for their own guess; the giver is drawn by the trail, not by the friend who vouched, so vouching never costs the voucher; no money changes hands in the app and nothing is sent to anyone outside the chat. Marking happens on the reveal postcard only, like the reveal itself.
+- **State:** each voucher's own entry gets `y: { [month]: [winner pids] }`, so the per-player merge keeps it, and build 15 phones carry it along untouched. The link keeps `y` through the month after its reveal; a test checks the worst case still fits one bubble.
+- **Checks:** `test/core.test.js` (own guess refused, same card on every phone and after a merge, take back, trimming, every card names both friends), `test/web.test.js` (Sam vouches for Lee on week 4, the bubble, Lee's phone shows the same card, the card on week 6), `native/scripts/sim/month.py` (Juno vouches for Abs on the week 4 postcard).
+- **Version:** 0.9.0 build 16 for now; recheck the next free build number before upload.

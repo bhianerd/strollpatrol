@@ -39,6 +39,22 @@
     limit: 120,
   };
 
+  // Prize cards: a guess the crew says came true wins one, drawn by the trail (the same on every phone).
+  // g is the friend who gives it (picked by the trail, never the winner), w the winner. Small, everyday
+  // things friends do for each other; one dinner because Abs asked for it, nothing bigger than that.
+  const PRIZES = [
+    (g, w) => `${g} buys ${w} a coffee`,
+    (g, w) => `${g} buys ${w} dinner`,
+    (g, w) => `${g} owes ${w} one favor, and ${w} picks it`,
+    (g, w) => `${g} plans the next hangout around ${w}'s week`,
+    (g, w) => `${g} makes ${w} a playlist`,
+    (g, w) => `${g} calls ${w} this week, no rescheduling`,
+    (g, w) => `${g} cooks for ${w} next time`,
+    (g, w) => `${g} mails ${w} a snack`,
+    (g, w) => `${w} picks the next movie, and ${g} watches it too`,
+    (g, w) => `${w} wins one argument with ${g}, no questions asked`,
+  ];
+
   // Monday to Wednesday: one light question on the trail card, a different one each week.
   const TRAIL_QS = [
     "What made you laugh this week?",
@@ -70,7 +86,7 @@
   const CAMPFIRE_LIMIT = 280;
   const NAME_LIMIT = 16;
 
-  const api = { CATS, PLACES, TRAILHEAD, TRAIL_QS, BOUNTY, FORK, CAMPFIRE, CAMPFIRE_LIMIT, NAME_LIMIT };
+  const api = { CATS, PLACES, TRAILHEAD, PRIZES, TRAIL_QS, BOUNTY, FORK, CAMPFIRE, CAMPFIRE_LIMIT, NAME_LIMIT };
   root.SP_CONTENT = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

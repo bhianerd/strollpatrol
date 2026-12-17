@@ -204,6 +204,12 @@ def play(sim, start, days):
             if week == 4:
                 # The reveal shows the late guess too, and month 2's guess opens the same day.
                 sim.step(d.isoformat(), "Friend 3", "reveal has late guess", has("Mo: Mo finally learns to bake") + has("Juno: Someone adopts a real cat"))
+                # Juno says Abs's guess came true: a prize card shows on the postcard, the same on Abs's phone.
+                sim.step(d.isoformat(), "Friend 3", "guess came true", tap("Abs's guess came true") + has("Came true, says Juno") + has("Prize card")
+                         + 'if (all("button").some((b) => b.textContent === "Juno\'s guess came true")) throw new Error("Juno can vouch for their own guess");')
+                sim.shot(f"{tag}-friend3-prize")
+                sim.step(d.isoformat(), "You", "sees prize card", seat("You") + has("Came true, says Juno") + has("Prize card"))
+                sim.step(d.isoformat(), "Friend 3", "back to Juno", seat("Friend 3"))
                 sim.step(d.isoformat(), "Friend 3", "seal month 2 guess", tap("Seal a guess for weeks 5 to 8")
                          + typ("Type any guess you like", "We all meet up in person") + tap("Seal it")
                          + has("Sealed. Nobody sees it until week 8."))

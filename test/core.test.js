@@ -297,9 +297,50 @@ test("a worst-case crew with two open months of guesses still fits one bubble", 
       st = G.uphill(st, p, w, r(140)); st = G.campfire(st, p, w, { q: 2, text: r(280), ok: true });
     }
   }
+  // Everyone says everyone else's month 1 and month 2 guesses came true: prize cards ride along too.
+  for (const m of [1, 2]) for (const p of G.crew(st)) for (const w of G.crew(st)) if (p !== w) st = G.cameTrue(st, p, m, w);
   const token = await X.encodeForLink(st, 8, G);
   assert.ok(token.length <= X.BUDGET);
   const back = await X.decode(token);
   assert.equal(back.p.A1B2C3D4.g[2], st.p.A1B2C3D4.g[2]);
+  assert.equal(G.prizes(back, 2).length, 4);
   assert.equal(back.p.A1B2C3D4.w[8].a, st.p.A1B2C3D4.w[8].a);
+});
+
+// ---------- prize cards for a guess that came true ----------
+test("a guess that came true wins a prize card: vouched by a friend, drawn the same on every phone", () => {
+  let st = crew3();
+  st = G.seal(st, "p1", "We actually do a call");
+  st = G.seal(st, "p2", "Lee learns to juggle");
+  assert.throws(() => G.cameTrue(st, "p1", 1, "p1"), /own guess/, "nobody vouches for their own guess");
+  assert.throws(() => G.cameTrue(st, "p1", 1, "p3"), /no guess/);
+  assert.deepEqual(G.prizes(st, 1), []);
+  st = G.cameTrue(st, "p2", 1, "p1");
+  st = G.cameTrue(st, "p3", 1, "p1");
+  const [pz] = G.prizes(st, 1);
+  assert.equal(pz.pid, "p1");
+  assert.deepEqual(pz.by, ["p2", "p3"]);
+  assert.notEqual(pz.giver, "p1", "the winner never owes themselves");
+  assert.ok(C.PRIZES.some((f) => f(G.nameOf(st, pz.giver), "Sam") === pz.text), pz.text);
+  // Another phone that saw the vouches in the other order draws the same card.
+  let other = G.cameTrue(G.cameTrue(G.seal(G.seal(crew3(), "p1", "We actually do a call"), "p2", "Lee learns to juggle"), "p3", 1, "p1"), "p2", 1, "p1");
+  assert.deepEqual(G.prizes(other, 1), G.prizes(st, 1));
+  assert.deepEqual(G.prizes(G.merge(st, G.trailWord(crew3(), "p1", 1, "hi")), 1), G.prizes(st, 1), "vouches survive a merge");
+  // Taking it back: one vouch left still counts; none left, no card.
+  st = G.cameTrue(st, "p2", 1, "p1", false);
+  assert.deepEqual(G.prizes(st, 1)[0].by, ["p3"]);
+  st = G.cameTrue(st, "p3", 1, "p1", false);
+  assert.deepEqual(G.prizes(st, 1), []);
+  assert.equal(st.p.p3.y, undefined, "an empty vouch list leaves nothing in the link");
+});
+
+test("prize cards stay in the link through the month after their reveal", () => {
+  let st = crew3();
+  st = G.seal(st, "p1", "We actually do a call");
+  st = G.cameTrue(st, "p2", 1, "p1");
+  assert.equal(G.prizes(G.trim(st, 4), 1).length, 1);
+  assert.equal(G.prizes(G.trim(st, 8), 1).length, 1, "weeks 5 to 8 still show who owes what");
+  assert.equal(G.prizes(G.trim(st, 9), 1).length, 0);
+  // Every card is a short line with both names in it.
+  C.PRIZES.forEach((f) => { const t = f("Kit", "Sam"); assert.match(t, /Kit/); assert.match(t, /Sam/); assert.ok(t.length <= 80, t); });
 });
