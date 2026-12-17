@@ -173,8 +173,8 @@ test("a crew of three plays a whole week, then the week-4 reveal", async () => {
   assert.match(text(t.d), /This week's pulls/);
   const pulled = [...t.d.querySelectorAll(".deal-row .pcard")];
   assert.equal(pulled.length, 3);
-  pulled.forEach((c) => { assert.ok(c.classList.contains("r-c")); assert.ok(c.querySelector(".mode").textContent); });
-  const kitsCard = pulled.find((c) => c.querySelector(".who").textContent === "For Kit").querySelector(".title").textContent;
+  pulled.forEach((c) => { assert.ok(c.classList.contains("r-c")); assert.ok(c.querySelector(".pill").textContent); });
+  const kitsCard = pulled.find((c) => c.querySelector(".who").textContent === "For Kit").querySelector(".plate b").textContent;
   // The binder (Kit is looking): 50 slots, Kit's pull in color, the rest a "?" with its rarity.
   await click(t.d, "📒 Your binder · 1/50");
   assert.match(text(t.d), /Your binder/);
@@ -282,9 +282,51 @@ test("a missed day stays open until Sunday's postcard (catch-up)", async () => {
   t.d.querySelectorAll("#app .vote button")[1].click(); await tick();
   await nextDay(t); // Sunday
   await seat(t, 0);
-  assert.match(text(t.d), /Mo: coffee/);
+  assert.match(text(t.d), /Mo: coffee \(late\)/, "a caught-up answer is marked late on the postcard");
+  assert.doesNotMatch(text(t.d), /Sam: pinecone \(late\)/);
   assert.doesNotMatch(text(t.d), /Missed a day this week\?.*Thursday bounty/); // Sam did Thursday
+  assert.equal(t.d.querySelectorAll(".deal-row .pcard").length, 2, "the late stamp still counts for Mo's weekly pull");
+
+  // Looking back: every day so far, each friend's answers, late ones marked.
+  await click(t.d, "🗓 Look back at past days");
+  assert.match(text(t.d), /Past days/);
+  const day = (label) => [...t.d.querySelectorAll(".pday")].find((x) => x.querySelector(".pdh b").textContent === label);
+  assert.match(day("Photo bounty").textContent, /Sam: pinecone/);
+  assert.match(day("Photo bounty").textContent, /Mo: coffee.*late/);
+  assert.ok(day("Photo bounty").querySelector(".late"), "the late tag shows in the look-back");
+  assert.match(day("Fork in the trail").textContent, /Mo: picked/);
+  assert.match(day("Postcard").textContent, /Postcard from/);
+  await click(t.d, "← Back to today");
+  // A week later the look-back still has week 1, even though the bubbles only carry two weeks.
+  await nextDay(t, 8); // week 3's Monday
+  await seat(t, 1);
+  await type(t.w, t.d.querySelector("input[type=text]"), "rain");
+  await click(t.d, "Check in");
+  await seat(t, 0);
+  await click(t.d, "🗓 Look back at past days");
+  assert.deepEqual([...t.d.querySelectorAll(".pwh b")].map((x) => x.textContent), ["Week 3", "Week 2", "Week 1"]);
+  assert.match(text(t.d), /Mo: rain/);
+  assert.match(text(t.d), /Sam: pinecone/);
   assert.deepStrictEqual(t.errors, []);
+});
+
+test("the trail mic says what it does, with a hint the first time", async () => {
+  const t = boot();
+  await t.w.SP_PLAY.start({ today: "2026-12-13" });
+  await tick();
+  await join(t, 0, "Orange cat", "Sam");
+  await nextDay(t);
+  await seat(t, 0);
+  assert.match(text(t.d), /Leave a voice stamp\. Your crew hears it on Sunday's postcard\./);
+  assert.match(t.d.querySelector(".michint").textContent, /stays sealed until Sunday/);
+  await click(t.d, "Got it");
+  assert.ok(!t.d.querySelector(".michint"), "the hint goes away");
+  await nextDay(t);
+  await seat(t, 0);
+  assert.ok(!t.d.querySelector(".michint"), "and stays away");
+  await nextDay(t, 5); // Sunday
+  await seat(t, 0);
+  assert.match(text(t.d), /Leave a voice stamp on this postcard\. Your crew hears it when they open it\./);
 });
 
 test("nothing is offered as missed before its day has passed", async () => {
@@ -368,7 +410,7 @@ test("the month's guesses stay open: one about each friend, a late joiner, cards
   assert.ok(!t.d.querySelector(".prize"), "no prize card until someone says a guess came true");
   assert.doesNotMatch(text(t.d), /Sam's guess came true/, "nobody vouches for their own guess");
   await clickIn(t.d, "About you", "Lee's guess came true");
-  const line = t.d.querySelector(".prize .line").textContent;
+  const line = t.d.querySelector(".prize .owe").textContent;
   assert.match(line, /^You owe Lee /, "the card says who owes whom");
   const owed = line.replace(/^You owe Lee /, "");
   assert.match(text(t.d), /Came true, says You/);
@@ -377,13 +419,13 @@ test("the month's guesses stay open: one about each friend, a late joiner, cards
   assert.equal(said.sub.replace(/^(Rare|Legendary) card: /, ""), `Sam owes Lee ${owed}`);
   assert.deepEqual([...t.d.querySelectorAll(".dares .who")].map((x) => x.textContent), ["For You", "For Kit"], "a right guess cancels the dare");
   // Sam swaps the dare once.
-  const before = t.d.querySelector(".dares .pcard .title").textContent;
+  const before = t.d.querySelector(".dares .pcard .plate b").textContent;
   await click(t.d, "Swap my dare (once)");
-  assert.notEqual(t.d.querySelector(".dares .pcard .title").textContent, before);
+  assert.notEqual(t.d.querySelector(".dares .pcard .plate b").textContent, before);
   assert.ok(![...t.d.querySelectorAll("button")].some((b) => b.textContent === "Swap my dare (once)"), "only once");
   assert.equal(sends[sends.length - 1].bubble.caption, "Sam swapped their dare");
   await seat(t, 1);
-  assert.equal(t.d.querySelector(".prize .line").textContent, `Sam owes you ${owed}`, "Lee's phone shows the same card");
+  assert.equal(t.d.querySelector(".prize .owe").textContent, `Sam owes you ${owed}`, "Lee's phone shows the same card");
   sendBarHolds(t.d, "Send the postcard to the chat");
   await seat(t, 0);
 

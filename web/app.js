@@ -72,7 +72,7 @@
 
   // ---------- state ----------
   const S = { st: null, me: null, chat: null, today: null, mode: "expanded", playground: false, draft: {}, sent: null,
-    mic: { state: "idle" }, playing: null, queue: [], askTester: false, testerName: "", binder: false, dealt: {} };
+    mic: { state: "idle" }, playing: null, queue: [], askTester: false, testerName: "", binder: false, past: false, dealt: {}, micHint: false };
   const beatNow = () => G.beatOn(S.st.k, S.today);
   const mine = () => (S.st && S.st.p[S.me]) || null;
   const inCrew = () => { const e = mine(); return !!(e && e.c); };
@@ -107,7 +107,7 @@
     const again = !!(S.st && opts.chat && opts.chat === S.chat && opts.me === S.me && opts.today === S.today);
     S.me = opts.me; S.today = opts.today; S.mode = opts.mode || "expanded"; S.playground = !!opts.playground; S.chat = opts.chat || null;
     if (!again) {
-      S.draft = {}; S.sent = null; S.binder = false;
+      S.draft = {}; S.sent = null; S.binder = false; S.past = false;
       if (S.mic.state === "recording" || S.playing) voicePost({ type: "stop" });
       S.mic = { state: "idle" }; S.playing = null; S.queue = [];
     }
@@ -126,6 +126,9 @@
 
   async function send(next, beat, extra) {
     const week = G.beatOn(next.k, S.today).week;
+    // An answer from the catch-up goes in marked late, so its line says so.
+    const lateKey = S.draft.catch === beat && catching() ? (CATCH.find((c) => c[0] === beat) || [])[2] : null;
+    if (lateKey) next = G.late(next, S.me, week, lateKey);
     next = G.claim(next, S.me, week - 1); // finished weeks' pulls and prizes go into your own binder
     S.st = next;
     const full = await K.encode(next);
@@ -180,6 +183,7 @@
   function screen() {
     if (S.askTester) return testerCard();
     if (S.binder && inCrew()) return binderView();
+    if (S.past && inCrew()) return pastView();
     const v = view(); const el = SCREENS[v]();
     if (catching()) {
       el.prepend(h("button", { class: "ghost back", onclick: () => { S.draft = {}; S.sent = null; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"));
@@ -189,6 +193,7 @@
     if (MIC_ON.includes(v)) { const g = sealLater(); if (g) el.insertBefore(g, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const pz = prizeNote(); if (pz) el.insertBefore(pz, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const b = binderButton(); if (b) el.insertBefore(b, el.querySelector(":scope > .sendbar")); }
+    if (MIC_ON.includes(v)) { const b = pastButton(); if (b) el.insertBefore(b, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const m = trailMic(v); if (m) el.insertBefore(m, el.querySelector(":scope > .sendbar")); } // Send stays last
     return el;
   }
@@ -359,6 +364,11 @@
       h("div", { class: "card" }, h("b", {}, "The week"), h("p", { class: "sub", style: "margin:6px 0 0" }, "Mon to Wed: one light question. Thu: a photo bounty. Fri: pick where we go. Sat: campfire. Sun: the postcard.")));
   }
 
+  // A friend's line on a step's card, marked late when it came in from the catch-up.
+  function lineOf(pid, week, key, text) {
+    return h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, pid) + ": "), text, G.isLate(S.st, pid, week, key) ? h("span", { class: "late" }, "late") : null);
+  }
+
   function sent(beat, text) { return S.sent === beat ? h("div", { class: "done" }, text) : null; }
 
   function trail() {
@@ -369,7 +379,7 @@
     const inp = h("input", { type: "text", maxLength: 60, value: S.draft.t || "", placeholder: "A word or a line", oninput: (e) => { S.draft.t = e.target.value; } });
     return h("section", {},
       hero("capy-postcard-svg.png", "On the trail", q, tag, cls),
-      h("div", {}, done.map((p) => h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, p) + ": "), (S.st.p[p].w || {})[week].t))),
+      h("div", {}, done.map((p) => lineOf(p, week, "t", (S.st.p[p].w || {})[week].t))),
       mineT ? sent("trail", "Sent to the chat.") || h("div", { class: "done" }, "You're checked in for this week.")
         : h("div", {}, h("label", { class: "fld" }, "Your answer", inp),
           h("button", { class: "primary", onclick: () => { if (inp.value.trim()) send(G.trailWord(S.st, S.me, week, inp.value), "trail"); } }, "Check in")));
@@ -383,7 +393,7 @@
     return h("section", {},
       hero("react-cat-tux-happy.png", C.BOUNTY.title, C.BOUNTY.ask, tag, cls),
       faces(done, `${joinNames(namesOf(S.st, done))} found something`),
-      h("div", {}, done.map((p) => h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, p) + ": "), (S.st.p[p].w || {})[week].b))),
+      h("div", {}, done.map((p) => lineOf(p, week, "b", (S.st.p[p].w || {})[week].b))),
       my ? sent("bounty", "Sent. Your photo goes in the chat as its own message.") || h("div", { class: "done" }, "Your bounty is in.")
         : h("div", {},
           h("button", { class: "photo" + (d.photo ? " got" : ""), onclick: () => { d.photo = true; post({ type: "photo" }); render(); } }, d.photo ? "Photo added to the chat ✓" : "📷 Add a photo"),
@@ -406,7 +416,7 @@
       hero("capy-lantern-svg.png", C.FORK.title, C.FORK.q, tag, cls),
       votes,
       my.f == null ? h("p", { class: "fine" }, "A tie gets settled by a coin the whole crew shares.") : null,
-      h("div", {}, ups.map((p) => h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, p) + ": "), (S.st.p[p].w || {})[week].u))),
+      h("div", {}, ups.map((p) => lineOf(p, week, "f", (S.st.p[p].w || {})[week].u))),
       my.f != null && !my.u ? h("div", { class: "card" }, h("p", { class: "sub" }, C.FORK.uphill), up,
         h("button", { class: "primary", onclick: () => { if (up.value.trim()) send(G.uphill(S.st, S.me, week, up.value), "fork"); } }, "Add it")) : null,
       sent("fork", "Your pick is in the chat."));
@@ -440,8 +450,8 @@
     const r = G.forkResult(S.st, week); const p = pc.place;
     const rows = [];
     rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week at " + p.name), h("p", {}, r.votes[0] + r.votes[1] ? `Picked on Friday by ${joinNames(namesOf(S.st, r.faces[r.win]))}${r.tie ? ", after a coin toss" : ""}.` : "The trail picked this one.")));
-    if (pc.words.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Thursday words"), h("p", {}, pc.words.map((w) => `${G.nameOf(S.st, w.pid)}: ${w.word}`).join(" · "))));
-    pc.lines.forEach((l) => rows.push(h("div", { class: "pbrow" }, h("b", {}, l.name), h("p", { class: "fine", style: "text-align:left" }, l.q), h("p", { class: "quote" }, l.text))));
+    if (pc.words.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Thursday words"), h("p", {}, pc.words.map((w) => `${G.nameOf(S.st, w.pid)}: ${w.word}${G.isLate(S.st, w.pid, week, "b") ? " (late)" : ""}`).join(" · "))));
+    pc.lines.forEach((l) => rows.push(h("div", { class: "pbrow" }, h("b", {}, l.name, G.isLate(S.st, l.pid, week, "a") ? h("span", { class: "late" }, "late") : null), h("p", { class: "fine", style: "text-align:left" }, l.q), h("p", { class: "quote" }, l.text))));
     const pl = G.pulls(S.st, week);
     if (pl.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week's pulls"),
       h("p", { class: "fine", style: "text-align:left" }, "Everyone who stamped this week pulls one common card."),
@@ -512,33 +522,50 @@
   // One card: a chunky sticker-style card in its rarity's color. The first time a draw shows on this
   // phone it's dealt face down, shakes and glows in its rarity color, then flips; after that it just sits.
   const tilt = (n) => ((n * 37) % 7) - 3; // a small, steady lean per card, -3 to 3 degrees
-  function pcard(x, o = {}) {
-    const c = G.cardNo(x.card);
+  // The trading card: name plate and rarity gem, the card's scene, its tags, a joke and who owes whom.
+  // Common is matte, rare has a holo sheen over the scene, legendary a foil over the whole card with
+  // sparkles, and a dare its own purple and red foil. An alt-art legendary uses its second picture.
+  const GEM = { c: "●", r: "◆", l: "★" };
+  function tcard(k) {
+    const art = h("div", { class: "art" },
+      h("img", { class: "scene", src: `art/cards/${k.art}.svg`, alt: "", onerror: (e) => { e.target.replaceWith(h("div", { class: "artic" }, k.icon)); } }),
+      k.cls === "d" ? h("div", { class: "glitch" }) : null, h("div", { class: "holo" }), h("div", { class: "glare" }));
+    return h("div", { class: `face tc ${k.cls}${k.star ? " alt" : ""}` },
+      h("div", { class: "frame" },
+        h("div", { class: "plate" },
+          h("span", { class: "gem" }, k.cls === "d" ? h("img", { src: "art/cards/paw.svg", alt: "" }) : GEM[k.cls]),
+          h("b", {}, k.title), h("span", { class: "no" }, k.no)),
+        art,
+        h("div", { class: "tags" }, h("span", { class: "pill" }, k.pill), h("span", { class: "tier" }, k.tier)),
+        k.joke ? h("p", { class: "joke" }, k.joke) : null,
+        k.owe ? h("p", { class: "owe" }, k.owe) : null,
+        h("div", { class: "foot" }, k.foot)),
+      h("div", { class: "foil" }), h("div", { class: "glare" }),
+      k.cls === "l" ? [[12, 18, 0], [78, 9, .9], [86, 58, 1.7], [8, 70, 2.2]].map(([x, y, d]) => h("i", { class: "sp", style: `left:${x}%;top:${y}%;animation-delay:${d}s` })) : null);
+  }
+  function dealt(cls, k, o, tiltBy) {
     const fresh = o.key && !S.dealt[o.key]; if (o.key) S.dealt[o.key] = true;
-    return h("div", { class: `pcard r-${c.r}${fresh ? " deal" : ""}`, style: `--tilt:${tilt(c.n)}deg` },
-      h("div", { class: "in" },
-        h("div", { class: "face" },
-          h("div", { class: "top" }, h("span", {}, "#" + c.n), h("span", {}, C.RARITY[c.r])),
-          h("div", { class: "icon" }, c.i),
-          h("div", { class: "title" }, c.t),
-          h("div", { class: "mode" }, c.m === "remote" ? "Remote" : "In person"),
-          x.owed ? h("p", { class: "line" }, G.lineFor(x, S.me)) : null),
-        h("div", { class: "back", "aria-hidden": "true" })),
+    return h("div", { class: `pcard r-${cls}${cls === "d" ? " dare" : ""}${fresh ? " deal" : ""}`, style: `--tilt:${tilt(tiltBy)}deg` },
+      h("div", { class: "in" }, tcard(k), h("div", { class: "back", "aria-hidden": "true" })),
       o.who ? h("div", { class: "who" }, o.who) : null);
   }
+  function pcard(x, o = {}) {
+    const c = G.cardNo(x.card);
+    return dealt(c.r, {
+      cls: c.r, title: c.t, no: "#" + c.n, art: `card-${c.n}${x.alt ? "b" : ""}`, icon: c.i, star: !!x.alt,
+      pill: `${c.i} ${c.m === "remote" ? "Remote" : "In person"}`, tier: x.alt ? "★ Alt art" : C.RARITY[c.r],
+      joke: c.j, owe: x.owed ? G.lineFor(x, S.me) : null, foot: `Stroll Patrol · ${c.n} / ${C.CARDS.length}`,
+    }, o, c.n);
+  }
 
-  // A dare: the same sticker card in coral, with no number (dares aren't in the binder).
+  // A dare: the same card in the dare frame, with no number in the binder (dares aren't collected).
   function dcard(x, o = {}) {
-    const fresh = o.key && !S.dealt[o.key]; if (o.key) S.dealt[o.key] = true;
-    return h("div", { class: `pcard dare r-d${fresh ? " deal" : ""}`, style: `--tilt:${tilt(x.dare + 3)}deg` },
-      h("div", { class: "in" },
-        h("div", { class: "face" },
-          h("div", { class: "top" }, h("span", {}, "Dare"), h("span", {}, x.swapped ? "Swapped" : "")),
-          h("div", { class: "icon" }, x.icon),
-          h("div", { class: "title" }, x.title),
-          h("p", { class: "line" }, x.text)),
-        h("div", { class: "back", "aria-hidden": "true" })),
-      o.who ? h("div", { class: "who" }, o.who) : null);
+    const d = C.DARES[x.dare - 1] || {};
+    return dealt("d", {
+      cls: "d", title: x.title, no: "Dare " + x.dare, art: `dare-${x.dare}`, icon: x.icon,
+      pill: `${x.icon} Dare`, tier: x.swapped ? "Swapped" : "Swap once", joke: d.j, owe: x.text,
+      foot: `Stroll Patrol · Dare ${x.dare} / ${C.DARES.length}`,
+    }, o, x.dare + 3);
   }
 
   // Which week's pull is the newest one out: this week's on its Sunday, otherwise last week's.
@@ -553,21 +580,87 @@
   // The binder: 50 numbered slots. Cards you've won in color (a repeat shows x2), the rest as a "?" in
   // their rarity's color. Tap a card to see it big.
   function binderView() {
-    const n = binderCounts(); const got = n.filter((x) => x > 0).length;
+    const n = binderCounts(); const alt = n.alt || []; const got = n.filter((x) => x > 0).length;
     const tier = (r) => { const all = C.CARDS.filter((c) => c.r === r); return `${C.RARITY[r]} ${all.filter((c) => n[c.n - 1]).length}/${all.length}`; };
     const pick = S.draft.card && n[S.draft.card - 1] ? G.cardNo(S.draft.card) : null;
+    const pickAlt = pick && S.draft.alt && alt[pick.n - 1] > 0;
+    const stars = alt.filter((x) => x > 0).length;
     return h("section", { class: "binder" },
       h("button", { class: "ghost back", onclick: () => { S.binder = false; S.draft = {}; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"),
       h("h2", {}, "Your binder"),
-      h("p", { class: "sub" }, `${got} of ${C.CARDS.length} cards · ${["c", "r", "l"].map(tier).join(" · ")}`),
-      pick ? h("div", { class: "pick" }, pcard({ card: pick.n }), h("p", { class: "fine" }, n[pick.n - 1] > 1 ? `You've won this ${n[pick.n - 1]} times.` : "You've won this once.")) : null,
+      h("p", { class: "sub" }, `${got} of ${C.CARDS.length} cards · ${["c", "r", "l"].map(tier).join(" · ")}${stars ? ` · ★ ${stars} alt art` : ""}`),
+      pick ? h("div", { class: "pick" }, pcard({ card: pick.n, alt: pickAlt }),
+        h("p", { class: "fine" }, (n[pick.n - 1] > 1 ? `You've won this ${n[pick.n - 1]} times.` : "You've won this once.") + (alt[pick.n - 1] ? ` ${alt[pick.n - 1] > 1 ? `${alt[pick.n - 1]} came` : "One came"} as the alt art.` : "")),
+        alt[pick.n - 1] ? h("button", { class: "ghost", onclick: () => { S.draft.alt = !S.draft.alt; render(); } }, pickAlt ? "See the first picture" : "★ See the alt art") : null) : null,
       h("div", { class: "slots" }, C.CARDS.map((c) => {
-        const k = n[c.n - 1];
-        return k ? h("button", { class: `slot have r-${c.r}`, onclick: () => { S.draft.card = c.n; render(); } },
-          h("span", { class: "no" }, "#" + c.n), h("span", { class: "ic" }, c.i), h("span", { class: "nm" }, c.t), k > 1 ? h("span", { class: "x" }, "x" + k) : null)
+        const k = n[c.n - 1]; const a = alt[c.n - 1] > 0;
+        return k ? h("button", { class: `slot have r-${c.r}${a ? " alt" : ""}`, "aria-label": `#${c.n} ${c.t}`, onclick: () => { S.draft.card = c.n; S.draft.alt = a; render(); root.scrollTo && root.scrollTo(0, 0); } },
+          h("span", { class: "thumb" }, h("img", { src: `art/cards/card-${c.n}${a ? "b" : ""}.svg`, alt: "", onerror: (e) => { e.target.replaceWith(c.i); } })),
+          h("span", { class: "no" }, "#" + c.n), h("span", { class: "nm" }, c.t), k > 1 ? h("span", { class: "x" }, "x" + k) : null, a ? h("span", { class: "star" }, "★") : null)
           : h("div", { class: `slot empty r-${c.r}` }, h("span", { class: "no" }, "#" + c.n), h("span", { class: "ic" }, "?"), h("span", { class: "nm" }, C.RARITY[c.r]));
       })),
-      h("p", { class: "fine" }, `Sunday postcards: one common card for everyone who stamped that week. A guess that came true: a card the friend it was about owes you, rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%.`));
+      h("p", { class: "fine" }, `Sunday postcards: one common card for everyone who stamped that week. A guess that came true: a card the friend it was about owes you, rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%. A legendary sometimes comes as its alt art, starred ★.`));
+  }
+
+  // ---------- looking back ----------
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const shortDate = (d) => `${WEEKDAYS[G.weekday(d)]} ${MONTHS[Number(d.slice(5, 7)) - 1]} ${Number(d.slice(8, 10))}`;
+  function pastButton() {
+    if (!inCrew()) return null;
+    const { week, beat } = beatNow();
+    if (week === 1 && beat === "trailhead") return null;
+    return h("button", { class: "ghost pastbtn", onclick: () => { S.past = true; S.draft = {}; render(); root.scrollTo && root.scrollTo(0, 0); } }, "🗓 Look back at past days");
+  }
+  // Every week this phone has seen, newest first, each day in order: what you and your friends said,
+  // how the votes went and who left a voice stamp. Read only. Campfire lines and voice stamps open
+  // with the week's postcard, as on the trail; until then only faces show.
+  function pastView() {
+    const { week: now } = beatNow();
+    const weeks = []; for (let w = now; w >= 1; w--) weeks.push(w);
+    return h("section", { class: "past" },
+      h("button", { class: "ghost back", onclick: () => { S.past = false; S.draft = {}; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"),
+      h("h2", {}, "Past days"),
+      h("p", { class: "sub" }, "What the crew said on each day of the trail, newest week first."),
+      weeks.map(pastWeek));
+  }
+  function pastWeek(w) {
+    const st = S.st; const { week: now, beat } = beatNow();
+    const sunday = G.addDays(G.firstSunday(st.k), 7 * (w - 1));
+    const out = w < now || beat === "postcard"; // this week's postcard is out
+    const a = G.answers(st, w);
+    const voices = G.voices(st, w);
+    const open = w === now ? missed().map((m) => m.beat) : [];
+    const day = (label, first, last, kids, beatId, dayVoices) => {
+      if (last <= st.k || first > S.today) return null;
+      const body = kids.filter(Boolean);
+      const vs = dayVoices || [];
+      if (vs.length) body.push(out ? voiceRow(vs) : faces([...new Set(vs.map((x) => x.pid))], `${joinNames(namesOf(st, [...new Set(vs.map((x) => x.pid))]))} left a voice stamp, sealed until Sunday`));
+      if (!body.length) body.push(h("p", { class: "fine", style: "text-align:left" }, "Nobody stopped here."));
+      if (open.includes(beatId)) body.push(h("button", { class: "ghost", onclick: () => { S.past = false; S.draft = { catch: beatId }; S.sent = null; render(); root.scrollTo && root.scrollTo(0, 0); } }, "You can still answer this one"));
+      const range = first === last ? shortDate(first) : `${shortDate(first)} to ${shortDate(last)}`;
+      return h("div", { class: "pday" }, h("div", { class: "pdh" }, h("b", {}, label), h("span", {}, range)), body);
+    };
+    const linesFor = (key, fmt) => a.filter((x) => x[key] != null && x[key] !== "").map((x) => lineOf(x.pid, w, key, fmt ? fmt(x) : x[key]));
+    const inDays = (d0, d1) => voices.filter((x) => x.date >= d0 && x.date <= d1);
+    const checkFirst = w === 1 ? G.addDays(st.k, 1) : G.addDays(sunday, -6);
+    const fr = G.forkResult(st, w); const pl = fr.places.map((id) => C.PLACES.find((p) => p.id === id));
+    const mineA = (((st.p[S.me] || {}).w || {})[w] || {});
+    const pc = out ? G.postcard(st, w) : null;
+    const pulls = out ? G.pulls(st, w) : [];
+    const sat = G.addDays(sunday, -1);
+    return h("div", { class: "card pweek" },
+      h("div", { class: "pwh" }, h("b", {}, `Week ${w}`), w === now ? h("span", { class: "tag" }, "This week") : null),
+      day("Check-in", checkFirst, G.addDays(sunday, -4), [h("p", { class: "fine", style: "text-align:left" }, C.TRAIL_QS[(w - 1) % C.TRAIL_QS.length]), ...linesFor("t")], "trail", inDays(w === 1 ? st.k : checkFirst, G.addDays(sunday, -4))),
+      day("Photo bounty", G.addDays(sunday, -3), G.addDays(sunday, -3), linesFor("b"), "bounty", inDays(G.addDays(sunday, -3), G.addDays(sunday, -3))),
+      day("Fork in the trail", G.addDays(sunday, -2), G.addDays(sunday, -2),
+        [...linesFor("f", (x) => `picked ${pl[x.f] ? pl[x.f].name : "a way"}`), ...a.filter((x) => x.u).map((x) => lineOf(x.pid, w, "f", x.u))], "fork", inDays(G.addDays(sunday, -2), G.addDays(sunday, -2))),
+      day("Campfire", sat, sat,
+        out ? [...pc.lines.map((l) => lineOf(l.pid, w, "a", l.text)), mineA.a && !mineA.ok ? h("p", { class: "fine", style: "text-align:left" }, `Yours, just for you: ${mineA.a}`) : null]
+          : [faces(G.who(st, w, "a"), `${joinNames(namesOf(st, G.who(st, w, "a")))} sat by the fire`), mineA.a ? lineOf(S.me, w, "a", mineA.a) : null], "campfire", inDays(sat, sat)),
+      day("Postcard", sunday, sunday, out ? [
+        h("p", { class: "fine", style: "text-align:left" }, `Postcard from ${pc.place.name}.`),
+        pulls.length ? h("p", { class: "fine", style: "text-align:left" }, "Pulls: " + pulls.map((x) => `${x.pid === S.me ? "you" : x.name}, ${G.cardNo(x.card).t}`).join(" · ")) : null,
+        pc.stamped.length ? faces(pc.stamped, `Stamped by ${joinNames(namesOf(st, pc.stamped))}`) : null] : [], "postcard", inDays(sunday, sunday)));
   }
 
   // ---------- voice stamps ----------
@@ -583,6 +676,12 @@
 
   // The trail mic: under every day's card. Record up to VOICE_MAX seconds, hear it back, save it for
   // Sunday. Others' stamps stay sealed until the postcard; the card only shows faces of who left one.
+  // The trail mic explains itself once per phone; "Got it" puts the hint away for good.
+  function micHintSeen(set) {
+    try { if (set) root.localStorage.setItem("sp.michint", "1"); else if (root.localStorage.getItem("sp.michint")) return true; } catch (e) { /* no storage: keep it for this session */ }
+    if (set) S.micHint = true;
+    return S.micHint;
+  }
   function trailMic(v) {
     const { week } = beatNow();
     const today = G.dayNo(S.st.k, S.today);
@@ -591,7 +690,12 @@
     const others = [...new Set(all.map((x) => x.pid))];
     const m = S.mic;
     const kids = [h("div", { class: "michead" }, h("b", {}, "🎙 Trail mic"),
-      h("span", {}, v === "postcard" ? "Add one for this postcard" : "Say hi to the crew. It plays on Sunday's postcard."))];
+      h("span", {}, v === "postcard" ? "Leave a voice stamp on this postcard. Your crew hears it when they open it." : "Leave a voice stamp. Your crew hears it on Sunday's postcard."))];
+    if (!micHintSeen()) {
+      kids.push(h("div", { class: "michint" },
+        h("p", {}, "New here? Record up to 15 seconds about your day: a hello, a sound from your walk, anything. It stays sealed until Sunday. Then the whole crew can play it on the postcard."),
+        h("button", { class: "ghost", onclick: () => { micHintSeen(true); render(); } }, "Got it")));
+    }
     if (others.length && v !== "postcard") kids.push(faces(others, `${joinNames(namesOf(S.st, others))} left ${verb(others, "a stamp", "stamps")} for Sunday`));
 
     if (m.state === "recording") {
@@ -708,6 +812,29 @@
   function toast(text) {
     const t = root.document.getElementById("toast"); if (!t) return;
     t.textContent = text; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 2600);
+  }
+
+  // Foil follows a finger dragged across a rare, legendary or dare card, and the phone's tilt where the
+  // web view passes it on. Without either the foil drifts by itself.
+  function tiltCard(c, x, y, lean) {
+    c.classList.add("live");
+    c.style.setProperty("--mx", (x * 100).toFixed(1) + "%"); c.style.setProperty("--my", (y * 100).toFixed(1) + "%");
+    if (lean) { c.style.setProperty("--ry", ((x - 0.5) * 16).toFixed(1) + "deg"); c.style.setProperty("--rx", ((0.5 - y) * 16).toFixed(1) + "deg"); }
+  }
+  if (root.document && root.addEventListener) {
+    const shiny = (e) => e.target && e.target.closest && e.target.closest(".tc.r,.tc.l,.tc.d");
+    root.document.addEventListener("pointermove", (e) => {
+      const c = shiny(e); if (!c) return;
+      const r = c.getBoundingClientRect(); if (!r.width) return;
+      tiltCard(c, Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)), true);
+    });
+    const settle = (e) => { const c = shiny(e); if (c) { c.style.setProperty("--rx", "0deg"); c.style.setProperty("--ry", "0deg"); } };
+    root.document.addEventListener("pointerup", settle); root.document.addEventListener("pointercancel", settle);
+    root.addEventListener("deviceorientation", (e) => {
+      if (e.gamma == null) return;
+      const x = Math.max(0, Math.min(1, 0.5 + e.gamma / 60)), y = Math.max(0, Math.min(1, 0.5 + (e.beta - 45) / 60));
+      root.document.querySelectorAll(".tc.r,.tc.l,.tc.d").forEach((c) => tiltCard(c, x, y, false));
+    });
   }
 
   const api = { load, setMode, view, joinNames, bubbleFor, voice, tester, _state: S };

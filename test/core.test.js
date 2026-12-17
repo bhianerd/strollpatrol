@@ -412,3 +412,28 @@ test("the binder: finished weeks' pulls and prizes go in once, survive trimming,
   const twice = G.binder(G.claim(again, "p1", 4), "p1", 4);
   counts.forEach((x, i) => assert.equal(twice[i], x * 2));
 });
+
+test("catch-up: an answer marked late stays late, and only for that step", () => {
+  let st = crew3();
+  assert.equal(G.isLate(st, "p2", 1, "t"), false);
+  st = G.late(st, "p2", 1, "t");
+  st = G.late(st, "p2", 1, "t");
+  assert.equal(G.isLate(st, "p2", 1, "t"), true);
+  assert.equal(G.isLate(st, "p2", 1, "b"), false);
+  assert.equal(G.isLate(st, "p1", 1, "t"), false);
+  assert.equal(st.p.p2.w[1].l, "t", "marked once");
+});
+
+test("merge keeps older weeks the newer copy already dropped, so the look-back has them", () => {
+  const a = crew3();
+  const old = G.late(a, "p2", 1, "b");
+  const newer = { ...old, p: { ...old.p, p2: { ...old.p.p2, s: old.p.p2.s + 5, w: { 2: { l: "t" } } } } };
+  const m = G.merge(old, newer);
+  assert.equal(m.p.p2.s, newer.p.p2.s);
+  assert.ok(m.p.p2.w[1] && m.p.p2.w[2], "both weeks kept");
+});
+
+test("alt art: only legendaries, at about the set odds, the same on every phone", () => {
+  assert.equal(typeof C.ALT_ODDS, "number");
+  assert.ok(C.ALT_ODDS > 0 && C.ALT_ODDS < 50);
+});

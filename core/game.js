@@ -10,9 +10,11 @@
 //                 dx: { [month]: 1 once this player swapped their dare },
 //                 gd: { [month]: 1 when last month's guesses left the link (keeps its dares) },
 //                 k: binder card counts (base 36, card 1 first), kw: last week pulled into k, km: last month,
+//                 ka: alt-art counts for the legendaries (base 36, in deck order),
 //                 w: { [week]: answers } } } }
 // answers: { t: trail word, b: bounty word, f: fork vote 0|1, u: uphill line, q: campfire question 0-2,
 //            a: campfire answer, ok: 1 if the writer OK'd it for the postcard,
+//            l: the steps answered late, from the catch-up ("t", "b", "f", "a" in any order),
 //            v: voice stamps { [day number since kickoff]: [record id, seconds] } }
 // vk: this player's voice key (32 random bytes, base64url). Their stamps' audio sits in CloudKit
 //     encrypted with it, so only someone holding a bubble from this chat can play them.
@@ -148,6 +150,9 @@
   const trailWord = (st, pid, week, word) => edit(st, pid, (e) => { wk(e, week).t = clean(word, 60); });
   const bounty = (st, pid, week, word) => edit(st, pid, (e) => { wk(e, week).b = clean(word, C.BOUNTY.limit) || "📷"; });
   const vote = (st, pid, week, side) => edit(st, pid, (e) => { if (side !== 0 && side !== 1) throw new Error("bad vote"); wk(e, week).f = side; });
+  // A step answered on a later day, from the catch-up: marked late on its line and in the look-back.
+  const late = (st, pid, week, key) => edit(st, pid, (e) => { const w = wk(e, week); if (!(w.l || "").includes(key)) w.l = (w.l || "") + key; });
+  const isLate = (st, pid, week, key) => ((((st.p[pid] || {}).w || {})[week] || {}).l || "").includes(key);
   const uphill = (st, pid, week, line) => edit(st, pid, (e) => { wk(e, week).u = clean(line, C.FORK.limit); });
   function campfire(st, pid, week, { q, text, ok }) {
     if (![0, 1, 2].includes(q)) throw new Error("bad question");
@@ -210,8 +215,11 @@
       const by = vouchers(st, month, w, about).filter((x) => x !== w);
       if (!by.length) return;
       const h = hash(`${st.c}.prize.${month}.${w}${about ? "." + about : ""}`);
-      const pool = deck((h >>> 4) % 100 < C.ODDS.legendary ? "l" : "r");
-      out.push(drawn(st, w, about || giverOf(st, w, h), pool[(h >>> 12) % pool.length], { by, month, about }));
+      const legendary = (h >>> 4) % 100 < C.ODDS.legendary;
+      const pool = deck(legendary ? "l" : "r");
+      // A legendary sometimes comes as its alternate picture, the same on every phone.
+      const alt = legendary && hash(`${st.c}.alt.${month}.${key}`) % 100 < C.ALT_ODDS;
+      out.push(drawn(st, w, about || giverOf(st, w, h), pool[(h >>> 12) % pool.length], { by, month, about, alt }));
     });
     return out;
   }
@@ -244,10 +252,16 @@
     return got;
   }
   // upto: the last week whose pull is out (this week on its Sunday, otherwise last week).
+  // The legendaries, in deck order: `ka` counts their alt-art pictures.
+  const LEG = () => C.CARDS.filter((c) => c.r === "l").map((c) => c.n);
+  const readKa = (ka) => { const out = new Array(C.CARDS.length).fill(0); String(ka || "").split("").forEach((ch, i) => { const n = LEG()[i]; if (n) out[n - 1] = parseInt(ch, 36) || 0; }); return out; };
+  const writeKa = (a) => LEG().map((n) => Math.min(35, a[n - 1]).toString(36)).join("").replace(/0+$/, "");
+  // Card counts, card 1 first, with `.alt`: how many of each came as the alt art.
   function binder(st, pid, upto) {
     const e = st.p[pid] || {};
-    const n = readK(e.k);
-    won(st, pid, (e.kw || 0) + 1, upto, (e.km || 0) + 1, Math.floor(upto / 4)).forEach((x) => { n[x.card - 1] += 1; });
+    const n = readK(e.k); const alt = readKa(e.ka);
+    won(st, pid, (e.kw || 0) + 1, upto, (e.km || 0) + 1, Math.floor(upto / 4)).forEach((x) => { n[x.card - 1] += 1; if (x.alt) alt[x.card - 1] += 1; });
+    n.alt = alt;
     return n;
   }
   // Put the pulls and prizes of weeks up to `done` (finished weeks) into pid's own binder.
@@ -258,8 +272,9 @@
     if (done <= kw && dm <= km) return st;
     const got = won(st, pid, kw + 1, done, km + 1, dm);
     return edit(st, pid, (me) => {
-      const n = readK(me.k); got.forEach((x) => { n[x.card - 1] += 1; });
+      const n = readK(me.k); const alt = readKa(me.ka); got.forEach((x) => { n[x.card - 1] += 1; if (x.alt) alt[x.card - 1] += 1; });
       const k = writeK(n); if (k) me.k = k; else delete me.k;
+      const ka = writeKa(alt); if (ka) me.ka = ka; else delete me.ka;
       me.kw = Math.max(kw, done); me.km = Math.max(km, dm);
     });
   }
@@ -354,7 +369,12 @@
     const out = { v: 1, c: a.c, k: a.k, h: a.h, p: {} };
     new Set([...Object.keys(a.p), ...Object.keys(b.p)]).forEach((pid) => {
       const x = a.p[pid], y = b.p[pid];
-      out.p[pid] = JSON.parse(JSON.stringify(!x ? y : !y ? x : ((y.s || 0) > (x.s || 0) ? y : x)));
+      const win = !x ? y : !y ? x : ((y.s || 0) > (x.s || 0) ? y : x), lose = win === x ? y : x;
+      const e = JSON.parse(JSON.stringify(win));
+      // A bubble only carries the last KEEP_WEEKS weeks. Weeks the newer copy no longer carries come from
+      // the older one (nobody ever takes back a whole week), so each phone keeps the trail for the look-back.
+      if (lose && lose.w) Object.keys(lose.w).forEach((wk) => { if (!e.w || !(wk in e.w)) { e.w = e.w || {}; e.w[wk] = JSON.parse(JSON.stringify(lose.w[wk])); } });
+      out.p[pid] = e;
     });
     return out;
   }
@@ -385,7 +405,7 @@
 
   const api = {
     MAX_CREW, beatOn, isRevealWeek, monthOf, revealWeekOf, guessWindow, guessOf, firstSunday, addDays, daysBetween, weekday, forkPlaces, placeOrder,
-    newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, binder, claim, cardNo, stampedIn, trailWord, bounty, vote, uphill, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
+    newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, binder, claim, cardNo, stampedIn, trailWord, bounty, vote, uphill, late, isLate, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
     pids, crew, nameOf, who, sealed, freeCats, answers, forkResult, postcard, merge, trim, hash, me,
   };
   root.SP_GAME = api;

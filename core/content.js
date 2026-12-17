@@ -48,7 +48,77 @@
   // Fields: n number in the binder, r rarity (c common, r rare, l legendary), m "remote" or "in person",
   // i icon, t title, o what's owed. Cards cost little or nothing; the few that cost more are rare or
   // legendary (dinner because Abs asked for it).
-  const card = (n, r, m, i, t, o) => ({ n, r, m, i, t, o });
+  // Each card's joke line, printed under its scene. Short, silly, about the cats and the capybara ranger.
+  const JOKES = {
+    1: "The orange cat skipped every song but this one. Now it's on loop.",
+    2: "Tux saw the meme. Tux has not recovered.",
+    3: "The capybara swears this story is new. The capybara says that a lot.",
+    4: "Five photos. Three are of the same rock. All of them are great.",
+    5: "Nearest animal located. It was a capybara. It's always a capybara.",
+    6: "Compliments are free on the trail. Take-backs cost a fish.",
+    7: "Blue read one page and fell asleep. Highly recommends it.",
+    8: "Orange cat stands by this show. White cat has questions.",
+    9: "Episode 214 of a podcast about sticks. The brown cat is hooked.",
+    10: "The orange cat followed the recipe exactly. Mostly. Some of it.",
+    11: "Same sky as yesterday. Different cat. Still counts.",
+    12: "Capybaras can sleep in water. This is true. Blue is shook.",
+    13: "The white cat set an alarm for this. Then slept through it.",
+    14: "One horse-sized cat or a hundred cat-sized horses? No dodging.",
+    15: "The brown cat drew the map. The pin is mostly right.",
+    16: "Calico swears the puzzle was broken. Tux is already gloating.",
+    17: "One small sprout. One very proud cat. Big week.",
+    18: "Popcorn's ready. The white cat has already seen the ending.",
+    19: "Siamese rated these noodles eleven out of ten. The scale goes to ten.",
+    20: "Calico calls it abstract. It's a capybara. Probably.",
+    21: "Found in the cabin drawer. Nobody remembers that haircut.",
+    22: "Ranger Biscuit only recommends snacks it has personally tested. Twice.",
+    23: "Blue found a great spot. Blue is not telling the pigeons.",
+    24: "Loser picks the next game. The white cat has picked six in a row.",
+    25: "The orange cat has been told to use an inside voice. This is the inside voice.",
+    26: "The capybara still laughs at this one. Nobody else remembers why.",
+    27: "Two lines. Calico wrote four drafts.",
+    28: "The brown cat walks and talks. Mostly talks. Some walking.",
+    29: "Ranger Biscuit has guarded this latte for three days. It's cold now.",
+    30: "Split evenly, as agreed. Tux is counting crumbs.",
+    31: "Hand-delivered by the trail's slowest mail carrier. Worth the wait.",
+    32: "Ranger Biscuit drove it over personally. The lid is mostly on.",
+    33: "Black cat set up the game. Siamese is still reading the rules.",
+    34: "One movie, one couch, one capybara who talks through the good parts.",
+    35: "Track one is a cat purring for four minutes. It slaps.",
+    36: "Blue answered on the first ring. Nobody is more surprised than Blue.",
+    37: "The box said fragile. The orange cat said snack.",
+    38: "The capybara picked it. Two hours, subtitled, about a goose. No complaining.",
+    39: "The capybara has ruled. Nobody argues with the capybara.",
+    40: "Blue wrapped the book. Blue also wrapped the cat. Accidents happen.",
+    41: "Calico checks the mailbox nine times a day now. Just in case.",
+    42: "Siamese cooked. Tux brought plates. The pan is still soaking.",
+    43: "The calendar's clear. The capybara cleared it personally.",
+    44: "Baked from scratch, cooled on the windowsill, guarded by a cat.",
+    45: "Packed with care, two flowers, one snack and a note that says hi.",
+    46: "No reason. Party hats are mandatory. Calico brought the balloons.",
+    47: "Reservation for the whole patrol. Fish is on the house.",
+    48: "One big favor. The capybara is already regretting the boxes.",
+    49: "Packed lunch, trail map, snacks for the snacks. Leave at dawn.",
+    50: "Tent's up, bags are packed. The winner just has to pick the place.",
+  };
+  const DARE_JOKES = {
+    1: "The trail demands a ballad. The owls have asked you to stop.",
+    2: "The group has picked. The group has chosen violence.",
+    3: "Ranger Biscuit only accepts puns that make the owls groan.",
+    4: "The crew is thirsty. The crew is watching your wallet.",
+    5: "Read it like a nature documentary. The capybara will narrate the ending.",
+    6: "The group picked the face. The face is not flattering.",
+    7: "Fifteen seconds of pure hype. The capybara will be judging.",
+    8: "One each, no repeats, no 'you're nice'. Ranger Biscuit checks.",
+    9: "Four lines. It doesn't have to rhyme. It really should rhyme.",
+    10: "One episode. No phone. The capybara is sitting right next to you.",
+    11: "Every call this week, the whole room will know. Good luck.",
+    12: "The group picks the outfit. You wear it with pride.",
+    13: "The group picked something sour. Review it like a food critic.",
+    14: "Five seconds. Full effort. Ranger Biscuit gives no partial credit.",
+    15: "Say it out loud. The capybara already knew.",
+  };
+  const card = (n, r, m, i, t, o) => ({ n, r, m, i, t, o, j: JOKES[n] || "" });
   const R = "remote", P = "in person";
   // The card's line: who owes whom what. "You" for the phone's own player.
   const owes = (g, w, o) => `${g} ${g === "You" ? "owe" : "owes"} ${w} ${o}`;
@@ -106,7 +176,7 @@
   ];
   // Dares: silly, never mean. Once a month, someone who sealed guesses and saw none come true draws
   // one dare (anyone with a right guess draws none), and can swap it for another once. Not in the binder.
-  const dare = (n, i, t, x) => ({ n, i, t, x });
+  const dare = (n, i, t, x) => ({ n, i, t, x, j: DARE_JOKES[n] || "" });
   const DARES = [
     dare(1, "🎤", "Karaoke memo", "Send a voice memo singing a song the group picks"),
     dare(2, "🖼️", "Profile pick", "Use a profile picture the group picks for a day"),
@@ -126,6 +196,8 @@
   ];
   // The month's draw: 3 in 4 rare, 1 in 4 legendary. Shown on the card back and in the binder.
   const ODDS = { rare: 75, legendary: 25 };
+  // A legendary prize has this chance in 100 of coming as its alternate picture (starred in the binder).
+  const ALT_ODDS = 15;
   const RARITY = { c: "Common", r: "Rare", l: "Legendary" };
 
   // Monday to Wednesday: one light question on the trail card, a different one each week.
@@ -159,7 +231,7 @@
   const CAMPFIRE_LIMIT = 280;
   const NAME_LIMIT = 16;
 
-  const api = { CATS, PLACES, TRAILHEAD, CARDS, DARES, owes, ODDS, RARITY, TRAIL_QS, BOUNTY, FORK, CAMPFIRE, CAMPFIRE_LIMIT, NAME_LIMIT };
+  const api = { CATS, PLACES, TRAILHEAD, CARDS, DARES, ALT_ODDS, owes, ODDS, RARITY, TRAIL_QS, BOUNTY, FORK, CAMPFIRE, CAMPFIRE_LIMIT, NAME_LIMIT };
   root.SP_CONTENT = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

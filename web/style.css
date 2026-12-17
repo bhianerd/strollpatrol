@@ -92,20 +92,12 @@ body.compact #app{padding-top:10px}
    glows in its rarity color and flips; after that the card just leans a little. */
 :root{--bark:#3b2a1e;--r-c:#5f8f5a;--r-r:#3f7fb8;--r-l:#d9a21b}
 .r-c{--rc:var(--r-c)}.r-r{--rc:var(--r-r)}.r-l{--rc:var(--r-l)}
-.deal-row{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:10px 0 4px}
-.pcard{width:150px;perspective:700px;transform:rotate(var(--tilt,0deg));margin:4px auto}
+.pcard{--w:228px;width:var(--w);perspective:900px;transform:rotate(var(--tilt,0deg));margin:4px auto;flex:0 0 auto;scroll-snap-align:center}
 .pcard .in{position:relative;transform-style:preserve-3d}
-.pcard .face,.pcard .back{border:3px solid var(--bark);border-radius:16px;box-shadow:0 0 0 3px #fff,0 5px 0 3px var(--bark);backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.pcard .face{background:#fffaf0;padding:8px 9px 10px;text-align:center;min-height:200px;border-top:12px solid var(--rc)}
-.pcard .back{position:absolute;inset:0;transform:rotateY(180deg);background:repeating-linear-gradient(45deg,var(--forest) 0 10px,var(--forest2) 10px 20px)}
+.pcard .face,.pcard .back{backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:1.1em}
+.pcard .back{position:absolute;inset:0;font-size:calc(var(--w)/18);transform:rotateY(180deg);border:.32em solid var(--bark);background:repeating-linear-gradient(45deg,var(--forest) 0 10px,var(--forest2) 10px 20px);box-shadow:0 0 0 3px #fff,0 5px 0 3px var(--bark)}
 .pcard .back::after{content:"?";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:54px;font-weight:800;color:var(--cream);text-shadow:0 3px 0 var(--bark)}
-.pcard .top{display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:var(--rc);text-transform:uppercase;letter-spacing:.04em}
-.pcard .icon{font-size:46px;line-height:1.2;margin:4px 0 2px}
-.pcard .title{font-weight:800;font-size:16px;color:var(--bark)}
-.pcard .mode{display:inline-block;margin:5px 0 4px;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--rc);color:#fff;text-transform:uppercase;letter-spacing:.04em}
-.pcard .line{font-size:12.5px;line-height:1.3;margin:4px 0 0;color:var(--ink)}
 .pcard .who{text-align:center;font-size:12px;font-weight:600;color:var(--muted);margin-top:10px}
-.pcard.r-l .face{background:linear-gradient(160deg,#fff7dc,#fffaf0 55%)}
 .pcard:not(.deal) .in{animation:sp-bob 4s ease-in-out infinite}
 .pcard.deal .in{animation:sp-deal 1.6s cubic-bezier(.3,.7,.3,1) both,sp-bob 4s ease-in-out 1.6s infinite}
 .pcard.deal .back{animation:sp-glow 1.6s ease-out both}
@@ -115,6 +107,62 @@ body.compact #app{padding-top:10px}
 @keyframes sp-glow{0%,15%{box-shadow:0 0 0 3px #fff,0 5px 0 3px var(--bark)}55%{box-shadow:0 0 0 3px #fff,0 0 26px 10px var(--rc)}100%{box-shadow:0 0 0 3px #fff,0 5px 0 3px var(--bark)}}
 @keyframes sp-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.pcard .in,.pcard.deal .in,.pcard.deal .back{animation:none}}
+.deal-row{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 4px 10px;justify-content:safe center}
+
+/* The trading card (docs/design/card-style.html): one template for every card and dare. */
+.tc{--mx:50%;--my:30%;--rx:0deg;--ry:0deg;--edge:#6f9551;--gemc:#6f9551;--panel:#fffaf0;
+  position:relative;width:100%;min-height:calc(var(--w)*1.4);display:flex;font-size:calc(var(--w)/18);border-radius:1.1em;text-align:left;
+  background:#5a3a22;padding:.55em;box-shadow:0 .5em 1.2em rgba(40,25,10,.28),inset 0 0 0 .14em #3e2614;
+  transform:perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));transition:transform .25s ease;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.tc.r{--edge:#4a8fc0;--gemc:#3f7fb3} .tc.l{--edge:#e0a52a;--gemc:#c7820f;--panel:#fff7e2}
+.tc.d{--edge:#6e3384;--gemc:#a8324f;--panel:#faf0f6;background:#24122c;box-shadow:0 .5em 1.4em rgba(60,10,70,.45),inset 0 0 0 .14em #12081a}
+.tc .frame{flex:1;border-radius:.7em;background:var(--panel);border:.32em solid var(--edge);display:flex;flex-direction:column;padding:.45em .5em .35em;gap:.32em;color:#3a2a1c;overflow:hidden}
+.tc .plate{display:flex;align-items:center;gap:.4em;background:var(--edge);color:#fff;border-radius:.55em;padding:.22em .5em;font-size:1.02em;box-shadow:inset 0 -.12em 0 rgba(0,0,0,.18)}
+.tc .plate b{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 .06em 0 rgba(0,0,0,.25)}
+.tc .gem{flex:0 0 auto;width:1.35em;height:1.35em;border-radius:50%;display:grid;place-items:center;background:#fffaf0;color:var(--gemc);font-size:.85em;box-shadow:0 0 0 .12em rgba(0,0,0,.15)}
+.tc .gem img{width:1.1em;height:1.1em;display:block}
+.tc .no{font-size:.78em;opacity:.9;white-space:nowrap}
+.tc .art{position:relative;aspect-ratio:4/3;border-radius:.45em;overflow:hidden;border:.18em solid #4a2a14;background:#e9dcc3;flex:0 0 auto}
+.tc .art .scene{display:block;width:100%;height:100%;object-fit:cover}
+.tc .artic{display:grid;place-items:center;height:100%;font-size:3.6em}
+.tc .tags{display:flex;justify-content:space-between;align-items:center;font-size:.72em}
+.tc .pill{background:#efe4cf;border:.1em solid #d9c7a6;border-radius:99em;padding:.05em .6em}
+.tc .tier{text-transform:uppercase;letter-spacing:.08em;font-weight:800;color:var(--gemc)}
+.tc .joke{margin:0;font-style:italic;font-size:.78em;line-height:1.3;color:#6a5440;text-align:left;flex:1}
+.tc .owe{margin:0;font-weight:800;font-size:.86em;line-height:1.25;text-align:left;background:#f3ead8;border-radius:.4em;padding:.3em .45em;color:#3a2a1c}
+.tc.d .owe{background:#f3dff0}
+.tc .foot{font-size:.6em;color:#9a8670;display:flex;justify-content:center;letter-spacing:.04em}
+.tc .holo,.tc .foil,.tc .glare{position:absolute;inset:0;pointer-events:none;opacity:0;border-radius:inherit}
+.tc.r .art .holo{opacity:.42;background:repeating-linear-gradient(115deg,
+  rgba(255,120,150,.0) 0%,rgba(255,120,150,.55) 7%,rgba(255,220,120,.55) 14%,rgba(140,240,170,.55) 21%,rgba(120,200,255,.55) 28%,rgba(190,140,255,.55) 35%,rgba(255,120,150,.0) 42%);
+  background-size:260% 260%;background-position:var(--mx) var(--my);animation:tc-drift 7s ease-in-out infinite alternate}
+.tc.r .art .glare{opacity:1;background:radial-gradient(circle at var(--mx) var(--my),rgba(255,255,255,.55),rgba(255,255,255,0) 42%)}
+.tc.l > .foil{opacity:.24;border-radius:1.1em;background:
+  repeating-linear-gradient(60deg,rgba(255,240,180,0) 0 .6em,rgba(255,255,255,.22) .6em .8em),
+  linear-gradient(125deg,rgba(255,215,90,.0) 10%,rgba(255,200,80,.6) 30%,rgba(255,150,170,.5) 45%,rgba(150,220,255,.55) 60%,rgba(170,255,190,.5) 75%,rgba(255,215,90,0) 92%);
+  background-size:100% 100%,260% 260%;background-position:0 0,var(--mx) var(--my);animation:tc-drift2 8s ease-in-out infinite alternate}
+.tc.l > .glare{opacity:1;border-radius:1.1em;background:radial-gradient(circle at var(--mx) var(--my),rgba(255,255,255,.32),rgba(255,255,255,0) 38%)}
+.tc.l.alt > .foil{opacity:.34}
+@keyframes tc-drift{from{background-position:20% 30%}to{background-position:80% 70%}}
+@keyframes tc-drift2{from{background-position:0 0,15% 25%}to{background-position:0 0,85% 75%}}
+.tc.live .holo,.tc.live > .foil{animation:none}
+.tc .sp{position:absolute;width:.9em;height:.9em;pointer-events:none;animation:tc-tw 2.6s ease-in-out infinite;opacity:0;
+  background:radial-gradient(circle,#fff 0 18%,transparent 20%),conic-gradient(from 45deg,transparent 0 20%,#fff8d0 22% 28%,transparent 30% 45%,#fff8d0 47% 53%,transparent 55% 70%,#fff8d0 72% 78%,transparent 80%);
+  clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}
+@keyframes tc-tw{0%,100%{opacity:0;transform:scale(.3)}45%{opacity:1;transform:scale(1)}}
+.tc.d .plate{background:linear-gradient(90deg,#4e2566,#a8324f)}
+.tc.d .tier{color:#8a2f6a} .tc.d .gem{background:#3a1846;box-shadow:0 0 0 .12em #ff5a6e}
+.tc.d > .foil{opacity:.55;border-radius:1.1em;
+  background:repeating-linear-gradient(168deg,rgba(110,30,140,0) 0 1.4em,rgba(150,40,150,.32) 2.1em,rgba(110,30,140,0) 2.9em),
+             repeating-linear-gradient(12deg,rgba(200,40,70,0) 0 1.8em,rgba(210,40,80,.26) 2.4em,rgba(200,40,70,0) 3.1em);
+  background-size:100% 8.7em,100% 9.3em;animation:tc-ooze 10s linear infinite}
+@keyframes tc-ooze{to{background-position:0 8.7em,0 -9.3em}}
+.tc.d.live > .foil{animation:none;background-position:0 calc(var(--mx) * .09),0 calc(var(--my) * -.09)}
+.tc.d > .glare{opacity:1;border-radius:1.1em;background:radial-gradient(circle at var(--mx) var(--my),rgba(255,90,200,.26),rgba(255,90,200,0) 40%)}
+.tc .glitch{position:absolute;left:-5%;right:-5%;height:.55em;top:30%;opacity:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(255,40,140,0),rgba(255,40,140,.5) 30%,rgba(70,240,255,.4) 60%,rgba(255,40,140,0));animation:tc-glitch 5s steps(1) infinite}
+@keyframes tc-glitch{0%,84%{opacity:0}85%{opacity:1;top:20%;transform:translateX(-5%)}87%{top:62%;transform:translateX(4%)}89%{top:41%;transform:translateX(-2%)}91%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.tc .holo,.tc .foil,.tc .sp,.tc .glitch{animation:none!important}.tc .sp{opacity:.8}}
 .prize{margin:10px 0 6px}
 .rar{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--rc)}
 .binderbtn{margin-top:10px}
@@ -133,7 +181,30 @@ body.compact #app{padding-top:10px}
 .guessfld{margin-top:8px}.guessfld textarea{min-height:44px}
 .about{margin:8px 0 4px;padding-top:6px;border-top:1px dashed rgba(59,42,30,.15)}
 .abouthd{font-size:12px;font-weight:800;color:var(--forest);margin:4px 0 2px}
-:root{--r-d:#d9634a}
+:root{--r-d:#8a3a8f}
 .r-d{--rc:var(--r-d)}
-.pcard.dare .face{background:linear-gradient(160deg,#fff0ea,#fffaf0 60%)}
 .dares{margin-top:12px}
+
+/* binder thumbnails and the alt-art star */
+.binder .slot .thumb{display:block;width:100%;aspect-ratio:4/3;border-radius:6px;overflow:hidden;border:1.5px solid var(--bark);margin-top:9px;font-size:22px;text-align:center}
+.binder .slot .thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.binder .slot.have .nm{margin-top:2px}
+.binder .slot .star{position:absolute;top:-6px;right:-5px;background:#e0a52a;color:#fff;font-size:11px;font-weight:800;border-radius:999px;width:18px;height:18px;display:grid;place-items:center;border:2px solid #fff}
+.binder .slot.alt{border-color:#c7820f;box-shadow:0 3px 0 #c7820f,0 0 10px 2px rgba(224,165,42,.55)}
+.binder .pick .pcard{--w:250px}
+/* a step answered from the catch-up */
+.late{display:inline-block;margin-left:6px;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#fff;background:var(--sunset);border-radius:999px;padding:1px 6px;vertical-align:1px}
+/* the trail mic's first-time hint */
+.michint{background:rgba(111,149,81,.12);border:1.5px dashed var(--forest);border-radius:12px;padding:8px 10px;margin:8px 0}
+.michint p{margin:0 0 6px;font-size:13px;line-height:1.35}
+.michint button{margin:0}
+/* looking back at past days */
+.pastbtn{margin-top:8px}
+.past .pweek{margin:12px 0}
+.past .pwh{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.past .pwh b{font-size:17px}
+.past .pday{border-top:1px dashed rgba(59,42,30,.18);padding:8px 0 4px}
+.past .pdh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.past .pdh span{font-size:12px;color:var(--muted)}
+.past .pday .line{margin:4px 0}
+.past .pday .ghost{margin-top:6px}
