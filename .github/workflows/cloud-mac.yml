@@ -23,6 +23,10 @@ on:
         description: Archive and upload to TestFlight, then What to Test, Friends group and beta review
         type: boolean
         default: false
+      start:
+        description: Kickoff day for week and month runs (YYYY-MM-DD; empty = month.py's default, a Friday). 2026-12-17 is a Thursday kickoff.
+        type: string
+        default: ""
       steps_only:
         description: Only What to Test, Friends group and beta review, for a build already uploaded (version and build from native/project.yml)
         type: boolean
@@ -49,11 +53,13 @@ jobs:
         env:
           TESTER_LOG_KEY: ${{ secrets.TESTER_LOG_KEY }}
           RUN: ${{ github.event_name == 'pull_request' && 'all' || inputs.run }}
+          START: ${{ inputs.start }}
         run: |
           OUT="$RUNNER_TEMP/sp-run"
+          S=(); [ -n "$START" ] && S=(--start "$START")
           case "$RUN" in
-            week)   native/scripts/ci/sim-run.sh "$OUT/week" month.py --days 9 ;;
-            month)  native/scripts/ci/sim-run.sh "$OUT/month" month.py ;;
+            week)   native/scripts/ci/sim-run.sh "$OUT/week" month.py --days 9 ${S[@]+"${S[@]}"} ;;
+            month)  native/scripts/ci/sim-run.sh "$OUT/month" month.py ${S[@]+"${S[@]}"} ;;
             tester) test -f native/scripts/sim/tester.py || { echo "::error::no tester.py on this branch"; exit 1; }
                     native/scripts/ci/sim-run.sh "$OUT/tester" tester.py ;;
             voice)  native/scripts/ci/sim-run.sh "$OUT/voice" voice.py ;;

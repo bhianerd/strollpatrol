@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.4 (build 20)
+
+What to Test:
+
+- A trail started on a Thursday now has that day's bounty right on the trailhead: snap what's in front of you and add one word. Everything else about week 1 stays the same, and next Thursday still has its own bounty.
+- The first-day bounty counts for week 1: it shows on week 1's postcard under "First-day words" and earns that week's common card.
+- Missed it on day one? "Missed a day this week?" offers "First-day bounty" until week 1's postcard. Late answers are marked late.
+- "Look back at past days" shows the first-day bounty on its own day.
+- Crews already on the trail: a crew that started today (Thursday Dec 17) sees the bounty on the trailhead after updating.
+
 ## 0.9.3 (build 19)
 
 What to Test:
