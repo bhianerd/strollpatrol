@@ -1,9 +1,12 @@
 // The game's screens inside iMessage. The native extension loads this page from the app bundle and
 // talks to it through a small bridge:
-//   native -> page: SP_APP.load({ token, saved, me, chat, today, mode, playground })
+//   native -> page: SP_APP.load({ token, saved, crews, me, chat, today, mode, playground })
+//                   crews: { [crew id]: { token, me } }, this phone's saved copy of every crew it has played,
+//                   and which player this phone was in it
 //                   SP_APP.setMode("compact" | "expanded")
 //   page -> native: { type: "send", token, bubble: { key, image, caption, sub, summary } }
-//                   { type: "save", token }      this phone's full copy for this chat (its passport)
+//                   { type: "save", token, crew, pid }  this phone's full copy for this chat (its passport),
+//                                                which crew it is and which player this phone is in it
 //                   { type: "expand" }           ask Messages for the tall sheet
 //                   { type: "photo" }            open the photo picker; the photo goes in the chat as itself
 //                   { type: "text", text }       put a line in the compose field for the person to send
@@ -103,25 +106,41 @@
       ...list.map((m) => h("button", { class: "ghost", onclick: () => { S.draft = { catch: m.beat }; S.sent = null; render(); root.scrollTo && root.scrollTo(0, 0); } }, m.label)));
   }
 
+  let loads = 0; // each opening's number: only the newest one's result goes on screen
   async function load(opts) {
+    const seq = ++loads;
     // Messages can open us again in the same chat without a new bubble, e.g. after the microphone question
     // or a trip to another app. Then the bubble it hands over can be missing or older than what's on screen,
     // so keep the trail, the half-done answer and the voice take instead of starting over.
-    const again = !!(S.st && opts.chat && opts.chat === S.chat && opts.me === S.me && opts.today === S.today);
-    S.me = opts.me; S.today = opts.today; S.mode = opts.mode || "expanded"; S.playground = !!opts.playground; S.chat = opts.chat || null;
+    const again = !!(S.st && opts.chat && opts.chat === S.chat && opts.me === S.opened && opts.today === S.today);
+    S.opened = opts.me; S.me = opts.me; S.today = opts.today; S.mode = opts.mode || "expanded"; S.playground = !!opts.playground; S.chat = opts.chat || null;
     if (!again) {
       S.draft = {}; S.sent = null; S.binder = false; S.past = false;
       if (S.mic.state === "recording" || S.playing) voicePost({ type: "stop" });
       S.mic = { state: "idle" }; S.playing = null; S.queue = [];
     }
     const fromBubble = await K.decode(opts.token);
-    const fromPhone = await K.decode(opts.saved);
+    let fromPhone = await K.decode(opts.saved);
+    // Messages doesn't always hand over the same chat ids, so this chat's saved copy can go missing.
+    // A tapped bubble names its crew: find this phone's copy of that crew by the crew's id instead.
+    const crews = opts.crews || {};
+    if (fromBubble && (!fromPhone || fromPhone.c !== fromBubble.c) && crews[fromBubble.c]) {
+      const x = await K.decode(crews[fromBubble.c].token);
+      if (x && x.c === fromBubble.c) fromPhone = x;
+    }
+    // Messages often opens us twice for one tap (becoming active, then the selected bubble). Both
+    // loads run at once; an older one finishing last must not replace the newer one's trail.
+    if (seq !== loads) return view();
     let st = fromBubble && fromPhone && fromBubble.c === fromPhone.c ? G.merge(fromPhone, fromBubble) : (fromBubble || fromPhone);
     if (again && (!st || st.c === S.st.c)) st = G.merge(S.st, st);
+    // Messages can also hand this phone a new player id (after the app is turned off and on, or
+    // reinstalled). If this phone has played this crew before, it's still the same player.
+    const was = st && crews[st.c] && crews[st.c].me;
+    if (st && !st.p[S.me] && was && st.p[was]) S.me = was;
     S.st = st;
     // Keep this phone's copy up to date with what it was opened with, so a crew that only reached this
     // phone in a bubble survives Messages closing the app before this phone sends anything.
-    if (S.st) { const full = await K.encode(S.st); if (full !== opts.saved) post({ type: "save", token: full }); }
+    if (S.st) { const full = await K.encode(S.st); if (full !== opts.saved) post({ type: "save", token: full, crew: S.st.c, pid: S.me }); }
     render();
     return view();
   }
@@ -137,7 +156,7 @@
     const full = await K.encode(next);
     let token;
     try { token = await K.encodeForLink(next, week, G); } catch (e) { toast("That's too much to fit in one message. Try shortening it."); return; }
-    post({ type: "save", token: full });
+    post({ type: "save", token: full, crew: next.c, pid: S.me });
     post({ type: "send", token, bubble: bubbleFor(next, week, beat, extra) });
     const c = S.draft.catch; S.sent = beat; S.draft = c ? { catch: c } : {}; // a catch-up stays open to show it went in
     render();
