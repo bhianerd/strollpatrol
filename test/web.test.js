@@ -461,6 +461,7 @@ test("a Thursday kickoff has that day's bounty on the trailhead, with a catch-up
   await seat(t, 0);
   assert.match(text(t.d), /It's Thursday, so the trail starts with a bounty today/);
   assert.ok(t.d.querySelector(".firstbounty"), "the first-day bounty is on the trailhead");
+  assert.ok(t.d.querySelector("section > .hero + .firstbounty"), "the first-day bounty sits right under the hero, on screen without scrolling");
   await type(t.w, t.d.querySelector(".firstbounty input[placeholder='One word for your week']"), "acorn");
   await click(t.d, "Send my bounty");
   assert.match(lastSend(t), /Thursday bounty · Sam found something on day one/);
