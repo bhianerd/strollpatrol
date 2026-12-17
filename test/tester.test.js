@@ -16,14 +16,18 @@ async function boot() {
     runScripts: "dangerously", url: "https://stroll.test/",
     beforeParse(w) { Object.assign(w, { CompressionStream, DecompressionStream, Response, Blob, TextEncoder, TextDecoder }); w.SP_NO_AUTOPLAY = true; w.addEventListener("error", (e) => errors.push(e.message)); },
   });
-  const w = dom.window, d = w.document;
+  const w = dom.window, d = w.document; W = w;
   w.console.error = (...a) => errors.push(a.join(" "));
   await w.SP_PLAY.start({ today: "2026-12-16" });
   const play = w.SP_HOST;
   w.SP_HOST = (m) => { host.push(m); play(m); };
   return { w, d, errors, host };
 }
-const tick = () => new Promise((r) => setTimeout(r, 15));
+// Waits a moment, then for any opening or send the page is still working on (compression is async,
+// and a busy machine can take longer than the moment).
+let W = null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const tick = async () => { await sleep(15); if (W && W.SP_APP && W.SP_APP._settled) { await W.SP_APP._settled(); await sleep(0); } };
 const text = (d) => d.getElementById("app").textContent;
 const button = (d, label) => [...d.querySelectorAll("#app button")].find((b) => b.textContent.trim() === label);
 

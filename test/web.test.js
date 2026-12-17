@@ -25,7 +25,7 @@ function boot() {
       w.addEventListener("error", (e) => errors.push(e.message));
     },
   });
-  const w = dom.window, d = w.document;
+  const w = dom.window, d = w.document; W = w;
   w.console.error = (...a) => errors.push(a.join(" "));
   // Record every picture the page ever shows.
   new w.MutationObserver(() => d.querySelectorAll("img").forEach((i) => shown.add(i.getAttribute("src")))).observe(d.body, { childList: true, subtree: true });
@@ -43,7 +43,11 @@ function sendBarHolds(d, label) {
   assert.strictEqual(d.querySelectorAll(".sendbar").length, 1);
 }
 
-const tick = () => new Promise((r) => setTimeout(r, 15));
+// Waits a moment, then for any opening or send the page is still working on (compression is async,
+// and a busy machine can take longer than the moment).
+let W = null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const tick = async () => { await sleep(15); if (W && W.SP_APP && W.SP_APP._settled) { await W.SP_APP._settled(); await sleep(0); } };
 const text = (d) => d.getElementById("app").textContent;
 async function click(d, label) {
   const b = [...d.querySelectorAll("button")].find((x) => x.textContent.trim() === label || x.getAttribute("aria-label") === label);

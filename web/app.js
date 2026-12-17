@@ -106,6 +106,16 @@
       ...list.map((m) => h("button", { class: "ghost", onclick: () => { S.draft = { catch: m.beat }; S.sent = null; render(); root.scrollTo && root.scrollTo(0, 0); } }, m.label)));
   }
 
+  // Openings and sends still running (they wait on compression): the tests wait for them to finish.
+  let pending = 0; const settledWaiters = [];
+  function track(p) {
+    pending++;
+    const done = () => { if (--pending === 0) settledWaiters.splice(0).forEach((r) => r()); };
+    p.then(done, done);
+    return p;
+  }
+  const settled = () => (pending ? new Promise((r) => settledWaiters.push(r)) : Promise.resolve());
+
   let loads = 0; // each opening's number: only the newest one's result goes on screen
   async function load(opts) {
     const seq = ++loads;
@@ -146,7 +156,8 @@
   }
   function setMode(mode) { S.mode = mode; render(); }
 
-  async function send(next, beat, extra) {
+  const send = (next, beat, extra) => track(sendNow(next, beat, extra));
+  async function sendNow(next, beat, extra) {
     const week = G.beatOn(next.k, S.today).week;
     // An answer from the catch-up goes in marked late, so its line says so.
     const lateKey = S.draft.catch === beat && catching() ? ([...CATCH, FIRST].find((c) => c[0] === beat) || [])[2] : null;
@@ -896,7 +907,7 @@
     });
   }
 
-  const api = { load, setMode, view, joinNames, bubbleFor, voice, tester, _state: S };
+  const api = { load: (opts) => track(load(opts)), _settled: settled, setMode, view, joinNames, bubbleFor, voice, tester, _state: S };
   root.SP_APP = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);
