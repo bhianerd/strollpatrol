@@ -124,6 +124,8 @@ def nochips(): return 'if (document.querySelector("#app .chips")) throw new Erro
 PRIZE = 'if (!document.querySelector("#app .prize .tc img.scene")) throw new Error("no prize card");'
 def MINE(t): return f'const yg = document.querySelector("#app .yourguess"); if (!yg || !yg.textContent.includes({json.dumps(t)})) throw new Error("own guess not shown: " + (yg ? yg.textContent : "none"));'
 def tapLike(t, optional=False): return f'{{ const b = all("#app button").find((x) => x.innerText.trim().startsWith({json.dumps(t)})); if (b) {{ b.scrollIntoView({{ block: "center" }}); await sleep(350); b.click(); await sleep(650); }} else if (!{json.dumps(optional)}) throw new Error("no button like: " + {json.dumps(t)}); }}'
+# Tags and row labels are uppercased by CSS too, so those go by textContent, which keeps the source text.
+def hasText(t): return f'if (!document.getElementById("app").textContent.includes({json.dumps(t)})) throw new Error("not on screen: " + {json.dumps(t)});'
 def has(t): return f'if (!document.getElementById("app").innerText.includes({json.dumps(t)})) throw new Error("not on screen: " + {json.dumps(t)});'
 
 
@@ -195,7 +197,7 @@ def play(sim, start, days):
     thursday = start.weekday() == 3  # a Thursday kickoff: that day's bounty rides along on the trailhead
     if thursday:
         FB = 'document.querySelector("#app .firstbounty").scrollIntoView({ block: "center" }); await sleep(400);'
-        sim.step(d0, "You", "first-day bounty shows", has("It's Thursday, so the trail starts with a bounty today.") + has("Day one") + FB)
+        sim.step(d0, "You", "first-day bounty shows", has("It's Thursday, so the trail starts with a bounty today.") + hasText("Day one") + FB)
         sim.shot("first-1-trailhead-bounty")
         sim.step(d0, "You", "first-day bounty", 'await tap("📷 Add a photo");' + typ("One word for your week", "acorn") + tap("Send my bounty")
                  + has("Your photo goes in the chat") + FB)
@@ -308,8 +310,8 @@ def play(sim, start, days):
             sim.step(d.isoformat(), "You", "send postcard", body)
             sim.step(d.isoformat(), "Friend 3", "view postcard", seat("Friend 3"))
             if week == 1 and thursday:
-                sim.step(d.isoformat(), "Friend 3", "first-day words", has("First-day words") + has("Abs: acorn") + has("Juno: mist") + has("Mo: tea (late)")
-                         + 'const r = all("#app .pbrow").find((x) => x.innerText.includes("First-day words")); r.scrollIntoView({ block: "center" }); await sleep(400);')
+                sim.step(d.isoformat(), "Friend 3", "first-day words", hasText("First-day words") + has("Abs: acorn") + has("Juno: mist") + has("Mo: tea (late)")
+                         + 'const r = all("#app .pbrow").find((x) => x.textContent.includes("First-day words")); r.scrollIntoView({ block: "center" }); await sleep(400);')
                 sim.shot("first-4-postcard-words")
             if week == 1:
                 # The weekly pull: all three stamped, so three common cards are dealt on the postcard.
