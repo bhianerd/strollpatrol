@@ -368,10 +368,11 @@
     return h("section", {},
       hero("capy-plain.png", "You're at the trailhead", thu ? "It's Thursday, so the trail starts with a bounty today. After that, one small thing a day, about a minute each."
         : "The trail opens tomorrow. One small thing a day, about a minute each.", "Week 1"),
+      // Kickoff Thursday: the bounty goes right under the hero, so it's on screen without scrolling.
+      thu ? firstBountyCard() : null,
       faces(c, `${joinNames(namesOf(S.st, c))} ${verb(c, "is", "are")} on the trail`),
       c.length < G.MAX_CREW ? h("button", { class: "ghost", onclick: () => post({ type: "text", text: "Join my Stroll Patrol trail! Tap the bubble above to pick a cat." }) }, "Invite the chat to join") : null,
       sent("trailhead", "Sent. Friends join by tapping the bubble."),
-      thu ? firstBountyCard() : null,
       h("div", { class: "card" }, h("b", {}, "The week"), h("p", { class: "sub", style: "margin:6px 0 0" }, "Mon to Wed: one light question. Thu: a photo bounty. Fri: pick where we go. Sat: campfire. Sun: the postcard.")));
   }
 
