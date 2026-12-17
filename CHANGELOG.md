@@ -4,11 +4,15 @@
 
 What to Test:
 
-- The trail deck: 50 collectible cards, each a small thing one friend does for another, tagged Remote or In person.
-- Weekly pull: on each Sunday postcard, everyone who did something that week gets one common card. It's dealt face down, shakes and flips over.
-- Prize cards: on the week 4 postcard, tap "(name)'s guess came true" under a friend's guess (never your own; "Take back came true" undoes it). They win a rare or legendary card, the same on everyone's phone, and a bubble goes to the chat.
-- Your binder: tap "Your binder" under any day's card to see your 50 slots, with cards you've won in color and the rest as "?". Tap a card to see it big.
-- Your own month guess now stays on every day's card after you seal it, so you don't forget it. Only you see it there.
+- Guesses about each friend: at the Trailhead, write one short guess about each friend in the crew (any box can stay empty). They stay sealed until week 4, and only you see your own on each day's card. Skipped them or joined late? "Make your guesses about..." on any day's card.
+- The week 4 reveal goes friend by friend. Tap "(name)'s guess came true" under a friend's guess (never your own). The friend it was about owes the guesser a card, rare or legendary. If all your guesses missed, you draw one dare, and you can swap it once.
+- The trail deck: 50 cards, each something one friend owes another ("Mo owes you a coffee"), plus 15 dares. Every card has its own cat-and-trail picture. Rare cards have a holo shine, legendaries a full foil with sparkles, and dares a purple and red glitch foil. Drag a finger across one, or tilt your phone.
+- Alt art: a legendary sometimes comes with its second picture. It gets a star in your binder.
+- Weekly pull: on each Sunday postcard, everyone who did something that week gets one common card.
+- Your binder: "Your binder" under any day's card shows your 50 slots. Tap a card to see it big.
+- Missed a day? Until Sunday's postcard, "Missed a day this week?" on today's card lets you answer it. Late answers are marked late and still count for the weekly pull.
+- "Look back at past days" under today's card shows each day of the trail, newest week first, with everyone's answers and stamps. Voice stamps play once that week's postcard is out.
+- The trail mic now says what it does, and explains itself once the first time you see it.
 
 ## 0.9.2 (build 18)
 

@@ -253,6 +253,29 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **State:** draws come from a hash of crew id, week or month and winner, so every phone agrees. Each friend's own entry keeps `k` (counts per card, one base-36 digit each, trailing zeros dropped), `kw` and `km` (last week and month put into `k`). A finished week's pull or month's prize goes into `k` the next time that friend sends anything; until then the binder counts it from the link. `k` never trims, and at most 50 characters.
 - **Checks:** `test/core.test.js` (deck shape, pulls the same on every phone, odds over 400 crews, binder claims once and survives trimming, repeats stack), `test/web.test.js` (week 1 pulls, Kit's binder), `native/scripts/sim/month.py` (pulls, binder, prize card dealt, Abs's binder at week 4, with screenshots printed in the log).
 
+## 2026-12-17 · 0.9.3 build 19 · one guess about each friend, owes cards and dares
+
+- **What:** the Trailhead asks for one short guess about each friend (any box can stay empty; sealed until week 4). The reveal goes friend by friend; each guess a friend vouches for wins its own card, worded as who owes whom ("Mo owes you a coffee"). Anyone whose guesses all missed draws one of 15 silly dares and can swap it once. At most one dare a month each.
+- **Why:** Abs, Dec 17: "should we also do multippe guesses, like a guess about each person in the chat?", "can we also have it be more fun and a bit like a punishment ish", "if they get all wrong, should they do a dare? like i feel like the dares could be overwhelming" ("Yes, go with that").
+
+## 2026-12-17 · 0.9.3 build 19 · card style, scene art, foil and alt art
+
+- **What:** every card uses one trading-card frame (gem, title plate, scene picture, tags, joke line, "owes" line, footer). Each of the 50 cards and 15 dares has its own SVG scene of the patrol cats (`web/art/cards/`, made by `native/scripts/art/`). Rares get a holo shine over the picture, legendaries a full-card foil with sparkles, dares a purple and red glitch foil; the shine follows a finger or the phone's tilt. Our own art and effects, nothing copied from other games.
+- **Alt art:** legendaries only. A legendary prize comes as its second picture (`card-45b` to `card-50b`) 15% of the time (`C.ALT_ODDS`), from the same hash as the draw, so every phone agrees. The binder stars a slot you own the alt of, and its card view can flip between the two pictures. Each friend's entry keeps `ka`, alt counts for the six legendaries.
+- **Why:** Abs approved the style sheet ("yeah i like it"), then "Legendaries only for now" for alt arts.
+
+## 2026-12-17 · 0.9.3 build 19 · catch-up marked late, and a look-back at past days
+
+- **What the app already did:** "Missed a day this week?" let a friend answer a missed step of the current week until Sunday's postcard, and it counted for the weekly pull. Nothing marked those answers as late, and there was no way to look back.
+- **What's new:** an answer from the catch-up is marked late in the friend's own week entry (`l`, the step letters), and shows "late" next to it on the day's lines, the postcard and the look-back. Past weeks stay closed. "Look back at past days" lists every week, newest first, each day with the crew's answers; voice stamps play once that week's postcard is out, and before that show only who left one. Merge now keeps older weeks a newer copy has trimmed, so a phone's own copy holds the whole history.
+- **Why:** Abs: "and if they missed the previous days, i guess we can let them catch up", "like if they missed answering a question, and they can see their past stuff?". Deadline (this week's Sunday) and the late mark are my defaults from the coordinator's brief.
+
+## 2026-12-17 · 0.9.3 build 19 · the trail mic says what it does
+
+- **What:** the mic card's line reads "Leave a voice stamp. Your crew hears it on Sunday's postcard." (on the postcard: "...when they open it"). The first time a phone shows the mic, a short hint explains it, with "Got it" to put it away for good (kept on the phone).
+- **Why:** Abs found the mic confusing on non-Sunday days.
+- **Checks:** `test/web.test.js`, and `native/scripts/sim/month.py` (one friend skips two days and catches up, the look-back, the mic hint, with screenshots). `month.py --jsdom` runs the same script against the page in jsdom, to check the script before the simulator run.
+
 ## 2026-12-17 · 0.9.2 build 18 · the trail mic keeps your place
 
 - **Problem:** Abs, build 16 on his iPhone: "Ok the mic works but seems to make me start over the trail? It doesn't persist?"
