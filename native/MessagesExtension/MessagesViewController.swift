@@ -52,6 +52,9 @@ final class MessagesViewController: MSMessagesAppViewController {
         var args: [String: Any] = ["me": Self.playerID(conversation), "today": GameWeb.today(), "mode": mode(presentationStyle)]
         args["token"] = link?.token ?? ""
         args["saved"] = Store.load(chat: Self.chatKey(conversation)) ?? ""
+        // Every crew this phone has played, by crew id: a tapped bubble finds its crew here even when
+        // Messages hands over different chat ids than when this phone saved it.
+        args["crews"] = Store.crews()
         // Lets the page tell a second opening of the same chat (after the mic question, say) from a new one.
         args["chat"] = Self.chatKey(conversation)
         web.call("SP_APP.load", args)
@@ -80,7 +83,9 @@ final class MessagesViewController: MSMessagesAppViewController {
             guard let token = msg["token"] as? String, let bubble = msg["bubble"] as? [String: Any] else { return }
             send(token: token, bubble: bubble, in: conversation)
         case "save":
-            if let token = msg["token"] as? String { Store.save(token, chat: Self.chatKey(conversation)) }
+            guard let token = msg["token"] as? String else { return }
+            Store.save(token, chat: Self.chatKey(conversation))
+            if let crew = msg["crew"] as? String, let pid = msg["pid"] as? String { Store.save(token, crew: crew, me: pid) }
         case "expand":
             requestPresentationStyle(.expanded)
         case "photo":
@@ -167,11 +172,23 @@ struct BubbleLink {
     }
 }
 
-/// This phone's own full copy of the crew for each chat (the link only carries the last two weeks).
+/// This phone's own full copy of the crew for each chat (the link only carries the last two weeks),
+/// and the same copy by crew id, with which player this phone is in that crew.
 enum Store {
     private static let prefix = "sp.saved."
+    private static let crewsKey = "sp.crews"
     static func load(chat: String) -> String? { UserDefaults.standard.string(forKey: prefix + chat) }
     static func save(_ token: String, chat: String) { UserDefaults.standard.set(token, forKey: prefix + chat) }
+
+    /// { crew id: { "token": full copy, "me": player id } }
+    static func crews() -> [String: [String: String]] {
+        UserDefaults.standard.dictionary(forKey: crewsKey) as? [String: [String: String]] ?? [:]
+    }
+    static func save(_ token: String, crew: String, me: String) {
+        var all = crews()
+        all[crew] = ["token": token, "me": me]
+        UserDefaults.standard.set(all, forKey: crewsKey)
+    }
 }
 
 /// The picture on a bubble: the beat's art from the bundle on a cream card.

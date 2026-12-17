@@ -63,9 +63,9 @@ def main():
     sim.js(f"await SP_PLAY.start({{ today: {json.dumps(start)} }}); return 'ok';")
     nxt = lambda n: seat("You") + 'await tap("Next day ›", "#pg");' * n + "window.scrollTo(0,0);"
     try:
-        sim.step(start, "You", "join", seat("You") + tap("Orange cat") + typ("What friends call you", "Abs") + tap("Next") + tap("Skip the guess for now"))
-        sim.step(start, "Friend 2", "join", seat("Friend 2") + tap("Black cat") + typ("What friends call you", "Mo") + tap("Next") + tap("Skip the guess for now"))
-        sim.step(start, "Friend 3", "join", seat("Friend 3") + tap("Calico cat") + typ("What friends call you", "Juno") + tap("Next") + tap("Skip the guess for now"))
+        sim.step(start, "You", "join", seat("You") + tap("Orange cat") + typ("What friends call you", "Abs") + tap("Next") + tap("Start the trail"))
+        sim.step(start, "Friend 2", "join", seat("Friend 2") + tap("Black cat") + typ("What friends call you", "Mo") + tap("Next") + tap("Skip the guesses for now"))
+        sim.step(start, "Friend 3", "join", seat("Friend 3") + tap("Calico cat") + typ("What friends call you", "Juno") + tap("Next") + tap("Skip the guesses for now"))
 
         sim.step("Tue", "-", "to Tuesday", nxt(2))
         sim.step("Tue", "You", "scroll to mic", 'document.querySelector("#app .mic").scrollIntoView(); await sleep(400);')

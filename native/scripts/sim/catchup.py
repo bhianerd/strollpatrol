@@ -21,8 +21,8 @@ def main():
     nxt = lambda n: seat("You") + 'await tap("Next day ›", "#pg");' * n + "window.scrollTo(0,0);"
     has = lambda seen, s: s.lower() in (seen or {}).get("text", "").lower()
     try:
-        sim.step(start, "You", "join", seat("You") + tap("Orange cat") + typ("What friends call you", "Abs") + tap("Next") + tap("Skip the guess for now"))
-        sim.step(start, "Friend 2", "join", seat("Friend 2") + tap("Black cat") + typ("What friends call you", "Mo") + tap("Next") + tap("Skip the guess for now"))
+        sim.step(start, "You", "join", seat("You") + tap("Orange cat") + typ("What friends call you", "Abs") + tap("Next") + tap("Start the trail"))
+        sim.step(start, "Friend 2", "join", seat("Friend 2") + tap("Black cat") + typ("What friends call you", "Mo") + tap("Next") + tap("Skip the guesses for now"))
         sim.step("Thu", "-", "to Thursday", nxt(4))
         sim.step("Thu", "You", "bounty", typ("One word for your week", "pinecone") + tap("Send"))
         sim.step("Fri", "-", "to Friday", nxt(1))
