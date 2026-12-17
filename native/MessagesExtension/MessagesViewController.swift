@@ -22,8 +22,6 @@ final class MessagesViewController: MSMessagesAppViewController {
             web.view.bottomAnchor.constraint(equalTo: view.bottomAnchor),
         ])
         web.onMessage = { [weak self] in self?.handle($0) }
-        // The trail mic's first ask for the microphone happens in the Stroll Patrol app (VoiceStamps.record).
-        web.openApp = { [weak self] url in self?.extensionContext?.open(url, completionHandler: nil) }
     }
 
     // MARK: - Opening

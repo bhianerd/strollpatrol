@@ -217,3 +217,12 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Example wording:** Abs's own example names two real friends. The app is for any friend group (Dec 12: no James or Roong in the app), so the example keeps his pickleball idea but names nobody.
 - **Checks:** `test/web.test.js` checks no `.chips` on either guess screen and that the example shows; `native/scripts/sim/month.py` types guesses into the box by its new placeholder.
 - **Version:** 0.8.9 build 15.
+
+## 2026-12-17 · 0.9.0 build 16 · Messages-only again
+
+- **Problem:** Abs's iPhone wouldn't install build 12 or 14 from TestFlight: "it says an imessage versin of this app is already installed". Builds up to 11 ship the containing app as a Messages-only stub (`application.messages`); builds 12 and 14 made it a regular app (the guide app, for the Mac) with the same bundle id, and iOS won't put one kind over the other. Every friend on build 11 or older would hit the same thing.
+- **Decision:** Abs: "wait it sjould only be a messages only app" and "lets not worry about the mac if it breaks this" (2026-12-17). The 2026-12-16 Mac change is undone: the containing app is the Messages stub again (`LSApplicationLaunchProhibited`, no home screen icon, no guide screen), and `archive.sh` and the Native build workflow require the stub again. Stroll Patrol won't be offered in Messages on a Mac; App Store Connect only marked the guide-app build (12) as Mac-ready.
+- **Trail mic:** 0.8.8 sent friends to the guide app to allow the microphone. With no app to open, the extension asks itself again, and the stub now carries `NSMicrophoneUsageDescription`, which was the likely missing piece in builds 9 and 11. Still not seen on a real phone.
+- **Numbering:** 0.9.0 build 16, after PR #6 (the month's guess, 0.8.9 build 15). Build 15 still has the guide app, so iPhones on build 11 or older refuse it too; build 16 carries both changes.
+- **Daily Doodle and MapTap Chat:** no Mac change for them.
+
