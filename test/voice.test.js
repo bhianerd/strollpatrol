@@ -115,7 +115,9 @@ async function nextDay(t, n = 1) { for (let k = 0; k < n; k++) await click(t.d, 
 async function join(t, i, cat, name) {
   await seat(t, i); await click(t.d, cat);
   await type(t.w, t.d.querySelector("input[type=text]"), name);
-  await click(t.d, "Next"); await click(t.d, "Skip the guess for now");
+  await click(t.d, "Next");
+  const go = [...t.d.querySelectorAll("button")].some((b) => b.textContent.trim() === "Start the trail");
+  await click(t.d, go ? "Start the trail" : "Skip the guesses for now");
 }
 async function record(t) {
   await click(t.d, "🎙 Record a voice stamp");

@@ -129,3 +129,11 @@ body.compact #app{padding-top:10px}
 .binder .slot.empty .nm{color:var(--rc);text-transform:uppercase}
 .binder .slot .x{position:absolute;bottom:-6px;right:-5px;background:var(--sunset);color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:1px 5px;border:2px solid #fff}
 .binder .pick{margin:6px 0 10px}
+/* guesses about each friend, and dares */
+.guessfld{margin-top:8px}.guessfld textarea{min-height:44px}
+.about{margin:8px 0 4px;padding-top:6px;border-top:1px dashed rgba(59,42,30,.15)}
+.abouthd{font-size:12px;font-weight:800;color:var(--forest);margin:4px 0 2px}
+:root{--r-d:#d9634a}
+.r-d{--rc:var(--r-d)}
+.pcard.dare .face{background:linear-gradient(160deg,#fff0ea,#fffaf0 60%)}
+.dares{margin-top:12px}

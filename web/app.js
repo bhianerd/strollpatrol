@@ -141,8 +141,9 @@
     } else if (beat === "campfire") { const d = ids("a"); caption = "Campfire"; sub = `${joinNames(namesOf(st, d))} sat by the fire`; }
     let cats;
     if (beat === "postcard") { const pc = G.postcard(st, week); image = pc.place.art; caption = `Postcard from ${pc.place.name}`; sub = `Week ${week}`; cats = crewCats(st); }
-    if (beat === "cametrue") { const pz = G.prizes(st, G.monthOf(week)).find((x) => extra && x.pid === extra.winner); caption = pz ? `${pz.name}'s guess came true` : "A guess came true"; sub = pz ? `${C.RARITY[pz.rarity]} card: ${pz.text}` : "On this week's postcard"; image = "capy-plain.png"; }
-    if (beat === "seal") { caption = "A guess got sealed"; sub = `Sealed until week ${G.guessWindow(st.k, S.today).reveal}`; image = "capy-plain.png"; }
+    if (beat === "cametrue") { const pz = G.prizes(st, G.monthOf(week)).find((x) => extra && x.pid === extra.winner && x.about === (extra.about || null)); caption = pz ? `${pz.name}'s guess came true` : "A guess came true"; sub = pz ? `${C.RARITY[pz.rarity]} card: ${pz.text}` : "On this week's postcard"; image = "capy-plain.png"; }
+    if (beat === "dare") { const dr = G.dares(st, G.monthOf(week)).find((x) => x.pid === S.me); caption = dr ? `${dr.name} swapped their dare` : "A dare got swapped"; sub = dr ? `New dare: ${dr.text}` : "On this week's postcard"; image = "capy-plain.png"; }
+    if (beat === "seal") { caption = "Guesses got sealed"; sub = `Sealed until week ${G.guessWindow(st.k, S.today).reveal}`; image = "capy-plain.png"; }
     if (extra && extra.caption) caption = extra.caption;
     const b = { key, image, caption, sub, summary: caption };
     if (cats) b.cats = cats;
@@ -262,26 +263,43 @@
   // The month whose guess is open today (month 1 for a new crew), and how to ask for it.
   const guessWin = () => (S.st ? G.guessWindow(S.st.k, S.today) : { month: 1, reveal: 4, fresh: true });
 
+  // One short box per friend, filled from the draft so a re-render keeps what's typed. Any box can stay empty.
+  function guessBoxes(friends, onType) {
+    const d = S.draft; d.guesses = d.guesses || {};
+    return friends.map((pid) => {
+      const ta = h("textarea", { class: "about-guess", rows: 2, maxLength: C.TRAILHEAD.limit, value: d.guesses[pid] || "", placeholder: `Your guess about ${G.nameOf(S.st, pid)}`,
+        oninput: (e) => { d.guesses[pid] = e.target.value; if (onType) onType(); } });
+      return h("label", { class: "fld guessfld" }, `About ${G.nameOf(S.st, pid)}`, ta, counted(ta, C.TRAILHEAD.limit));
+    });
+  }
+  const typedGuesses = (friends) => { const g = S.draft.guesses || {}; const out = {}; friends.forEach((pid) => { if ((g[pid] || "").trim()) out[pid] = g[pid]; }); return out; };
+
   function guessScreen(starting) {
     const d = S.draft; const win = guessWin();
-    const label = () => (ta.value.trim() ? "Seal it and send" : "Send");
-    const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, value: d.guess || "", placeholder: "Type any guess you like", oninput: (e) => { d.guess = e.target.value; sendBtn.textContent = label(); } });
-    const go = async (guess) => {
+    const friends = starting || !S.st ? [] : G.crew(S.st).filter((x) => x !== S.me);
+    const label = () => (Object.keys(typedGuesses(friends)).length ? "Seal them and send" : "Send");
+    const go = async (withGuesses) => {
       let st;
       if (starting) {
         const crewId = G.hash(S.me + S.today + Math.random()).toString(36);
         st = G.newCrew({ crewId, today: S.today, host: S.me, cat: d.cat, name: d.name });
       } else st = G.join(S.st, S.me, { cat: d.cat, name: d.name });
-      if (guess) st = G.seal(st, S.me, guess, win.month);
+      const g = withGuesses ? typedGuesses(friends) : {};
+      if (Object.keys(g).length) st = G.sealAbout(st, S.me, win.month, g);
       await send(st, "trailhead");
     };
-    const sendBtn = h("button", { class: "primary", onclick: () => go(ta.value.trim()) }, label());
+    const sendBtn = h("button", { class: "primary", onclick: () => go(true) }, label());
+    if (!friends.length) {
+      return h("section", {},
+        hero("capy-plain.png", "Trailhead", `Once friends join, everyone makes one guess about each friend, sealed until week ${win.reveal}.`),
+        h("button", { class: "primary", onclick: () => go(false) }, starting ? "Start the trail" : "Send"));
+    }
     return h("section", {},
       hero("capy-plain.png", "Trailhead", C.TRAILHEAD.ask(win.fresh, win.reveal)),
       h("p", { class: "fine eg" }, C.TRAILHEAD.eg),
-      ta, counted(ta, C.TRAILHEAD.limit),
+      guessBoxes(friends, () => { sendBtn.textContent = label(); }),
       sendBtn,
-      h("button", { class: "ghost", onclick: () => go("") }, "Skip the guess for now"),
+      h("button", { class: "ghost", onclick: () => go(false) }, "Skip the guesses for now"),
       h("p", { class: "fine" }, `Nobody sees guesses until week ${win.reveal}.`));
   }
 
@@ -290,25 +308,34 @@
       faces(G.crew(S.st)));
   }
 
-  // Your own sealed guess stays on every day's screen until the reveal, so you don't forget what it was.
-  // Only you see it; friends see it on the reveal postcard.
-  function yourGuess(text, reveal) {
-    return h("div", { class: "card yourguess" }, h("b", {}, "Your sealed guess"), h("p", {}, text),
-      h("p", { class: "fine" }, S.sent === "seal" ? `Sealed. Nobody else sees it until week ${reveal}.` : `Only you can see this until week ${reveal}.`));
+  // Your own sealed guesses stay on every day's screen until the reveal, so you don't forget them.
+  // Only you see them; friends see them on the reveal postcard.
+  function yourGuesses(mine, legacy, reveal) {
+    const lines = Object.entries(mine).map(([a, g]) => h("p", {}, h("b", {}, `About ${G.nameOf(S.st, a)}: `), g));
+    if (legacy) lines.push(h("p", {}, legacy));
+    return h("div", { class: "card yourguess" }, h("b", {}, lines.length > 1 ? "Your sealed guesses" : "Your sealed guess"), lines,
+      h("p", { class: "fine" }, S.sent === "seal" ? `Sealed. Nobody else sees them until week ${reveal}.` : `Only you can see these until week ${reveal}.`));
   }
 
-  // A small "seal your guess" card on every day's screen for anyone without a guess for the month
-  // that's open: skipped at the Trailhead, joined late, or a new month. Never locked out.
+  // On every day's screen: your sealed guesses, and a way to guess about any friend you haven't yet
+  // (skipped at the Trailhead, joined late, a friend who joined after you, or a new month). Never locked out.
   function sealLater() {
     if (!inCrew()) return null;
     const win = guessWin(); const d = S.draft;
-    const mine = G.guessOf(S.st, S.me, win.month);
-    if (mine) return yourGuess(mine, win.reveal);
-    const label = win.month === 1 ? "You skipped your trailhead guess. Seal one now" : `Seal a guess for weeks ${win.reveal - 3} to ${win.reveal}`;
-    if (!d.sealOpen) return h("button", { class: "ghost", onclick: () => { d.sealOpen = true; render(); } }, label);
-    const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, value: d.guess || "", placeholder: "Type any guess you like", oninput: (e) => { d.guess = e.target.value; } });
-    return h("div", { class: "card seal" }, h("p", { class: "sub" }, C.TRAILHEAD.ask(win.fresh, win.reveal)), h("p", { class: "fine eg" }, C.TRAILHEAD.eg), ta, counted(ta, C.TRAILHEAD.limit),
-      h("button", { class: "primary", onclick: () => { if (ta.value.trim()) send(G.seal(S.st, S.me, ta.value, win.month), "seal"); } }, "Seal it"));
+    const mine = G.aboutOf(S.st, S.me, win.month); const legacy = G.guessOf(S.st, S.me, win.month);
+    const missing = G.crew(S.st).filter((x) => x !== S.me && !mine[x]);
+    const parts = [];
+    if (Object.keys(mine).length || legacy) parts.push(yourGuesses(mine, legacy, win.reveal));
+    if (missing.length) {
+      const any = Object.keys(mine).length || legacy;
+      const label = any ? `Add a guess about ${joinNames(namesOf(S.st, missing))}`
+        : win.month === 1 ? `Make your guesses about ${joinNames(namesOf(S.st, missing))}` : `Seal guesses for weeks ${win.reveal - 3} to ${win.reveal}`;
+      if (!d.sealOpen) parts.push(h("button", { class: "ghost sealopen", onclick: () => { d.sealOpen = true; render(); } }, label));
+      else parts.push(h("div", { class: "card seal" }, h("p", { class: "sub" }, C.TRAILHEAD.ask(win.fresh, win.reveal)), h("p", { class: "fine eg" }, C.TRAILHEAD.eg),
+        guessBoxes(missing),
+        h("button", { class: "primary", onclick: () => { const g = typedGuesses(missing); if (Object.keys(g).length) send(G.sealAbout(S.st, S.me, win.month, g), "seal"); } }, "Seal them")));
+    }
+    return parts.length ? h("div", { class: "guesses" }, parts) : null;
   }
 
   function trailhead() {
@@ -424,39 +451,50 @@
         sent("postcard", "Postcard sent.") || h("button", { class: "primary", onclick: () => send(S.st, "postcard") }, "Send the postcard to the chat")));
   }
 
-  // The month's guesses, unsealed. Friends say which ones came true (never their own), and each one that
-  // did wins a prize card the trail draws.
+  // The month's guesses, unsealed person by person. Friends say which ones came true (never their own),
+  // and each one that did wins a card the friend it was about owes. Anyone whose guesses all missed
+  // draws one dare, and can swap it once.
+  const nm = (pid) => (pid === S.me ? "You" : G.nameOf(S.st, pid));
   function revealRow(pc, week) {
     const m = G.monthOf(week);
     const won = G.prizes(S.st, m);
-    const vouch = (pid, on) => send(G.cameTrue(S.st, S.me, m, pid, on), "cametrue", { winner: pid });
+    const vouch = (g, on) => send(G.cameTrue(S.st, S.me, m, g.pid, on, g.about), "cametrue", { winner: g.pid, about: g.about });
     const guess = (g) => {
-      const by = G.vouchers(S.st, m, g.pid);
+      const by = G.vouchers(S.st, m, g.pid, g.about);
       const mine = by.includes(S.me);
-      const prize = won.find((x) => x.pid === g.pid);
+      const prize = won.find((x) => x.pid === g.pid && x.about === g.about);
       return h("div", { class: "guess" + (prize ? " came" : "") },
-        h("p", {}, `${g.name}: ${g.guess}`),
-        prize ? h("p", { class: "vouched" }, `Came true, says ${joinNames(namesOf(S.st, by))}`) : null,
-        prize ? h("div", { class: "prize" }, pcard(prize, { key: `prize.${m}.${prize.pid}`, who: `For ${prize.name}` })) : null,
+        h("p", {}, `${nm(g.pid)}: ${g.guess}`),
+        prize ? h("p", { class: "vouched" }, `Came true, says ${joinNames(by.map(nm))}`) : null,
+        prize ? h("div", { class: "prize" }, pcard(prize, { key: `prize.${m}.${prize.pid}.${prize.about || ""}`, who: `For ${nm(prize.pid)}` })) : null,
         g.pid === S.me ? null
-          : mine ? h("button", { class: "ghost small", onclick: () => vouch(g.pid, false) }, "Take back came true")
-          : h("button", { class: "ghost small", onclick: () => vouch(g.pid, true) }, `${g.name}'s guess came true`));
+          : mine ? h("button", { class: "ghost small", onclick: () => vouch(g, false) }, "Take back came true")
+          : h("button", { class: "ghost small", onclick: () => vouch(g, true) }, `${g.name}'s guess came true`));
     };
-    return h("div", { class: "pbrow" }, h("b", {}, "Trailhead guesses, unsealed"),
-      pc.reveal.length ? [h("p", { class: "fine", style: "text-align:left" }, `Did one come true? Tap it, and the trail draws them a prize card: rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%.`), ...pc.reveal.map(guess)]
-        : h("p", {}, "Nobody sealed a guess this time."));
+    const person = (p) => h("div", { class: "about" }, h("p", { class: "abouthd" }, p.about === S.me ? "About you" : p.about ? `About ${p.name}` : "About the crew"), p.guesses.map(guess));
+    const rows = [h("b", {}, "Trailhead guesses, unsealed")];
+    if (!pc.reveal.length) rows.push(h("p", {}, "Nobody sealed a guess this time."));
+    else rows.push(h("p", { class: "fine", style: "text-align:left" }, `Did one come true? Tap it, and the friend it's about owes the guesser a card: rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%. If all your guesses miss, you draw one dare.`),
+      ...pc.reveal.map(person));
+    const dr = G.dares(S.st, m);
+    if (dr.length) rows.push(h("div", { class: "dares" }, h("p", { class: "abouthd" }, "Dares"),
+      h("p", { class: "fine", style: "text-align:left" }, "One each for anyone whose guesses all missed. A guess that comes true cancels it, and you can swap yours once."),
+      h("div", { class: "deal-row" }, dr.map((x) => dcard(x, { key: `dare.${m}.${x.pid}.${x.dare}`, who: `For ${nm(x.pid)}` }))),
+      dr.some((x) => x.pid === S.me && !x.swapped) ? h("button", { class: "ghost small", onclick: () => send(G.swapDare(S.st, S.me, m), "dare") }, "Swap my dare (once)") : null));
+    return h("div", { class: "pbrow" }, rows);
   }
 
-  // The month after a reveal: the prize cards stay on every day's card until they've had a month to happen.
+  // The month after a reveal: the month's cards and dares stay on every day's screen until they've had a month to happen.
   function prizeNote() {
     if (!inCrew()) return null;
     const { week } = beatNow();
     const last = G.monthOf(week) - 1;
     if (last < 1) return null;
-    const won = G.prizes(S.st, last);
-    if (!won.length) return null;
-    return h("div", { class: "card prizes" }, h("b", {}, `Prize cards from weeks ${last * 4 - 3} to ${last * 4}`),
-      won.map((x) => h("p", {}, h("span", { class: "rar r-" + x.rarity }, `${x.icon} ${C.RARITY[x.rarity]}`), " ", x.text)));
+    const won = G.prizes(S.st, last); const dr = G.dares(S.st, last);
+    if (!won.length && !dr.length) return null;
+    return h("div", { class: "card prizes" }, h("b", {}, `Owed from weeks ${last * 4 - 3} to ${last * 4}`),
+      won.map((x) => h("p", {}, h("span", { class: "rar r-" + x.rarity }, `${x.icon} ${C.RARITY[x.rarity]}`), " ", G.lineFor(x, S.me))),
+      dr.map((x) => h("p", {}, h("span", { class: "rar r-d" }, `${x.icon} Dare`), " ", `${nm(x.pid)}: ${x.text}`)));
   }
 
   // ---------- the trail deck ----------
@@ -473,7 +511,21 @@
           h("div", { class: "icon" }, c.i),
           h("div", { class: "title" }, c.t),
           h("div", { class: "mode" }, c.m === "remote" ? "Remote" : "In person"),
-          x.text ? h("p", { class: "line" }, x.text) : null),
+          x.owed ? h("p", { class: "line" }, G.lineFor(x, S.me)) : null),
+        h("div", { class: "back", "aria-hidden": "true" })),
+      o.who ? h("div", { class: "who" }, o.who) : null);
+  }
+
+  // A dare: the same sticker card in coral, with no number (dares aren't in the binder).
+  function dcard(x, o = {}) {
+    const fresh = o.key && !S.dealt[o.key]; if (o.key) S.dealt[o.key] = true;
+    return h("div", { class: `pcard dare r-d${fresh ? " deal" : ""}`, style: `--tilt:${tilt(x.dare + 3)}deg` },
+      h("div", { class: "in" },
+        h("div", { class: "face" },
+          h("div", { class: "top" }, h("span", {}, "Dare"), h("span", {}, x.swapped ? "Swapped" : "")),
+          h("div", { class: "icon" }, x.icon),
+          h("div", { class: "title" }, x.title),
+          h("p", { class: "line" }, x.text)),
         h("div", { class: "back", "aria-hidden": "true" })),
       o.who ? h("div", { class: "who" }, o.who) : null);
   }
@@ -504,7 +556,7 @@
           h("span", { class: "no" }, "#" + c.n), h("span", { class: "ic" }, c.i), h("span", { class: "nm" }, c.t), k > 1 ? h("span", { class: "x" }, "x" + k) : null)
           : h("div", { class: `slot empty r-${c.r}` }, h("span", { class: "no" }, "#" + c.n), h("span", { class: "ic" }, "?"), h("span", { class: "nm" }, C.RARITY[c.r]));
       })),
-      h("p", { class: "fine" }, `Sunday postcards: one common card for everyone who stamped that week. A guess that came true: rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%.`));
+      h("p", { class: "fine" }, `Sunday postcards: one common card for everyone who stamped that week. A guess that came true: a card the friend it was about owes you, rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%.`));
   }
 
   // ---------- voice stamps ----------

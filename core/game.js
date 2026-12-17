@@ -5,7 +5,10 @@
 // State (short keys keep the link small):
 // { v: 1, c: crewId, k: kickoff date, h: host player id,
 //   p: { [pid]: { s: seq, c: cat 1-8, n: name, th: month 1's sealed guess | "", g: { [month 2+]: sealed guess },
-//                 y: { [month]: [pids whose guess this player says came true] },
+//                 gf: { [month]: { [friend's pid]: sealed guess about that friend } },
+//                 y: { [month]: [guesses this player says came true: "guesser.friend", or a bare pid for th/g] },
+//                 dx: { [month]: 1 once this player swapped their dare },
+//                 gd: { [month]: 1 when last month's guesses left the link (keeps its dares) },
 //                 k: binder card counts (base 36, card 1 first), kw: last week pulled into k, km: last month,
 //                 w: { [week]: answers } } } }
 // answers: { t: trail word, b: bounty word, f: fork vote 0|1, u: uphill line, q: campfire question 0-2,
@@ -123,6 +126,25 @@
     if (g) e.g[month] = g; else delete e.g[month];
     if (!Object.keys(e.g).length) delete e.g;
   });
+  // The month's guesses about each friend: { [friend's pid]: guess }. A blank guess takes one back.
+  // Friends who join later can be guessed about later in the month.
+  const sealAbout = (st, pid, month, guesses) => edit(st, pid, (e) => {
+    const c = crew(st);
+    e.gf = e.gf || {};
+    const mine = { ...(e.gf[month] || {}) };
+    Object.entries(guesses || {}).forEach(([a, text]) => {
+      if (a === pid || !c.includes(a)) throw new Error("not a friend");
+      const g = clean(text, C.TRAILHEAD.limit);
+      if (g) mine[a] = g; else delete mine[a];
+    });
+    if (Object.keys(mine).length) e.gf[month] = mine; else delete e.gf[month];
+    if (!Object.keys(e.gf).length) delete e.gf;
+  });
+  // A dare can be swapped for another once a month.
+  const swapDare = (st, pid, month) => edit(st, pid, (e) => {
+    if (!dares(st, month).some((x) => x.pid === pid)) throw new Error("no dare");
+    e.dx = e.dx || {}; e.dx[month] = 1;
+  });
   const trailWord = (st, pid, week, word) => edit(st, pid, (e) => { wk(e, week).t = clean(word, 60); });
   const bounty = (st, pid, week, word) => edit(st, pid, (e) => { wk(e, week).b = clean(word, C.BOUNTY.limit) || "📷"; });
   const vote = (st, pid, week, side) => edit(st, pid, (e) => { if (side !== 0 && side !== 1) throw new Error("bad vote"); wk(e, week).f = side; });
@@ -134,28 +156,31 @@
 
   // A guess came true: on its reveal Sunday a friend vouches for someone else's guess (never their own).
   // One vouch is enough. `on` false takes it back. Lives in the voucher's own entry, like everything else.
-  function cameTrue(st, pid, month, winner, on = true) {
+  // `about` is the friend the guess was about; leave it out for a single guess sealed by an older build.
+  const vouchKey = (winner, about) => (about ? `${winner}.${about}` : winner);
+  function cameTrue(st, pid, month, winner, on = true, about = null) {
     if (pid === winner) throw new Error("not your own guess");
-    if (!guessOf(st, winner, month)) throw new Error("no guess");
+    if (!(about ? aboutOf(st, winner, month)[about] : guessOf(st, winner, month))) throw new Error("no guess");
+    const key = vouchKey(winner, about);
     return edit(st, pid, (e) => {
       e.y = e.y || {};
-      const list = (e.y[month] || []).filter((x) => x !== winner);
-      if (on) list.push(winner);
+      const list = (e.y[month] || []).filter((x) => x !== key);
+      if (on) list.push(key);
       if (list.length) e.y[month] = list.sort(); else delete e.y[month];
       if (!Object.keys(e.y).length) delete e.y;
     });
   }
   // Who says a guess came true.
-  const vouchers = (st, month, winner) => crew(st).filter((pid) => ((st.p[pid].y || {})[month] || []).includes(winner));
-  // The month's prize cards: one per guess that came true. The trail draws the card and the friend who
-  // gives it from the crew id, month and winner, so every phone shows the same card.
+  const vouchers = (st, month, winner, about = null) => crew(st).filter((pid) => ((st.p[pid].y || {})[month] || []).includes(vouchKey(winner, about)));
   // ---------- the trail deck: pulls, prizes and each friend's binder ----------
   // Every card is drawn from the crew id, the week or month and the winner, so every phone agrees.
   const deck = (r) => C.CARDS.filter((c) => c.r === r);
   const cardNo = (n) => C.CARDS[n - 1];
   const giverOf = (st, w, h) => { const others = crew(st).filter((x) => x !== w); return others[h % others.length]; };
-  const drawn = (st, w, giver, card, extra) => ({ pid: w, name: nameOf(st, w), giver, card: card.n, rarity: card.r, mode: card.m,
-    icon: card.i, title: card.t, text: card.x(nameOf(st, giver), nameOf(st, w)), ...extra });
+  const drawn = (st, w, giver, card, extra) => ({ pid: w, name: nameOf(st, w), giver, giverName: nameOf(st, giver), card: card.n, rarity: card.r,
+    mode: card.m, icon: card.i, title: card.t, owed: card.o, text: C.owes(nameOf(st, giver), nameOf(st, w), card.o), ...extra });
+  // A card's line as one phone reads it: "Rowan owes you a coffee", "You owe Mo a coffee".
+  const lineFor = (x, me) => C.owes(x.giver === me ? "You" : x.giverName, x.pid === me ? "you" : x.name, x.owed);
 
   // Who stamped a week (did anything on the trail that week): the same "Stamped by" as the postcard.
   const stampedIn = (st, week) => answers(st, week).filter((x) => ["t", "b", "f", "a"].some((k) => x[k] != null && x[k] !== "") || (x.v && Object.keys(x.v).length)).map((x) => x.pid);
@@ -171,17 +196,39 @@
     });
   }
 
-  // The month's draw: a guess the crew says came true wins one rare or legendary card (C.ODDS).
+  // The month's draw: each guess the crew says came true wins one rare or legendary card (C.ODDS),
+  // owed by the friend the guess was about. A single guess from an older build draws its giver.
   function prizes(st, month) {
+    // From the vouches themselves, so the cards still show in the month after the reveal, once the guesses
+    // have left the link. Ordered like the reveal: each guess in turn, then any key left over.
+    const keys = new Set(crew(st).flatMap((pid) => (st.p[pid].y || {})[month] || []));
+    const order = guessesIn(st, month).map((g) => vouchKey(g.pid, g.about)).filter((k) => keys.has(k));
     const out = [];
-    crew(st).forEach((w) => {
-      const by = vouchers(st, month, w).filter((x) => x !== w);
+    [...order, ...[...keys].filter((k) => !order.includes(k)).sort()].forEach((key) => {
+      const [w, about = null] = key.split(".");
+      if (!st.p[w] || (about && !st.p[about])) return;
+      const by = vouchers(st, month, w, about).filter((x) => x !== w);
       if (!by.length) return;
-      const h = hash(`${st.c}.prize.${month}.${w}`);
+      const h = hash(`${st.c}.prize.${month}.${w}${about ? "." + about : ""}`);
       const pool = deck((h >>> 4) % 100 < C.ODDS.legendary ? "l" : "r");
-      out.push(drawn(st, w, giverOf(st, w, h), pool[(h >>> 12) % pool.length], { by, month }));
+      out.push(drawn(st, w, about || giverOf(st, w, h), pool[(h >>> 12) % pool.length], { by, month, about }));
     });
     return out;
+  }
+  // Who sealed any guess for a month: their guesses, or (once those leave the link) the mark trim leaves.
+  const guessedIn = (st, month) => new Set([...guessesIn(st, month).map((x) => x.pid), ...crew(st).filter((pid) => (st.p[pid].gd || {})[month])]);
+  // The month's dares: one each, only for a friend who sealed guesses and saw none come true.
+  // A swap (`dx`) draws a different dare, the same on every phone.
+  function dares(st, month) {
+    const won = new Set(prizes(st, month).map((x) => x.pid));
+    const guessed = guessedIn(st, month);
+    return crew(st).filter((pid) => guessed.has(pid) && !won.has(pid)).map((pid) => {
+      const n = C.DARES.length, h = hash(`${st.c}.dare.${month}.${pid}`);
+      const swapped = !!((st.p[pid].dx || {})[month]);
+      const i = swapped ? (h % n + 1 + ((h >>> 8) % (n - 1))) % n : h % n;
+      const d = C.DARES[i];
+      return { pid, name: nameOf(st, pid), dare: d.n, icon: d.i, title: d.t, text: d.x, swapped, month };
+    });
   }
 
   // Each friend's binder: `k` in their own entry holds how many of each card they've won (one base-36
@@ -261,6 +308,17 @@
   const who = (st, week, key) => answers(st, week).filter((a) => a[key] != null && a[key] !== "").map((a) => a.pid);
   const guessOf = (st, pid, month = 1) => { const e = st.p[pid]; if (!e) return ""; return (month === 1 ? e.th : (e.g || {})[month]) || ""; };
   const sealed = (st, month = 1) => crew(st).filter((pid) => guessOf(st, pid, month));
+  // pid's guesses about each friend this month (only friends still in the crew).
+  const aboutOf = (st, pid, month) => { const g = ((st.p[pid] || {}).gf || {})[month] || {}; const c = crew(st); const out = {};
+    Object.keys(g).sort().forEach((a) => { if (a !== pid && c.includes(a) && g[a]) out[a] = g[a]; }); return out; };
+  // Every guess sealed for the month, person by person: { pid (who guessed), about (or null), guess }.
+  function guessesIn(st, month) {
+    const out = [];
+    const c = crew(st);
+    c.forEach((a) => c.forEach((pid) => { const g = aboutOf(st, pid, month)[a]; if (g) out.push({ pid, about: a, guess: g }); }));
+    sealed(st, month).forEach((pid) => out.push({ pid, about: null, guess: guessOf(st, pid, month) }));
+    return out;
+  }
 
   // Friday: most votes wins; a tie (or no votes) is broken by the crew's seed, the same on every phone.
   function forkResult(st, week) {
@@ -279,7 +337,12 @@
     const lines = a.filter((x) => x.a && x.ok).map((x) => ({ pid: x.pid, name: nameOf(st, x.pid), q: C.CAMPFIRE[(week - 1) % C.CAMPFIRE.length][x.q], text: x.a }));
     const stamped = a.filter((x) => ["t", "b", "f", "a"].some((k) => x[k] != null && x[k] !== "") || (x.v && Object.keys(x.v).length)).map((x) => x.pid);
     const m = monthOf(week);
-    const reveal = isRevealWeek(week) ? sealed(st, m).map((pid) => ({ pid, name: nameOf(st, pid), guess: guessOf(st, pid, m) })) : null;
+    // The reveal goes person by person: the guesses about each friend, then any single guess an older build sealed.
+    let reveal = null;
+    if (isRevealWeek(week)) {
+      const all = guessesIn(st, m).map((g) => ({ ...g, name: nameOf(st, g.pid) }));
+      reveal = [...crew(st), null].map((a) => ({ about: a, name: a ? nameOf(st, a) : null, guesses: all.filter((g) => g.about === a) })).filter((x) => x.guesses.length);
+    }
     return { week, place, lines, stamped, words: a.filter((x) => x.b).map((x) => ({ pid: x.pid, word: x.b })), reveal, voices: voices(st, week).filter((x) => x.key) };
   }
 
@@ -302,8 +365,16 @@
     Object.values(next.p).forEach((e) => {
       // Guesses from months before this one have been revealed already (on that month's last postcard).
       const month = monthOf(currentWeek);
-      if (month > 1) delete e.th;
+      // Last month's guesses leave a one-digit mark (`gd`) so its dares still show until the next reveal.
+      const mark = (m) => { if (Number(m) === month - 1) { e.gd = e.gd || {}; e.gd[m] = 1; } };
+      if (e.gd) { Object.keys(e.gd).forEach((m) => { if (Number(m) < month - 1) delete e.gd[m]; }); }
+      if (month > 1 && e.th) { mark(1); delete e.th; }
+      if (e.g) Object.keys(e.g).forEach((m) => { if (Number(m) < month && e.g[m]) mark(m); });
+      if (e.gf) Object.keys(e.gf).forEach((m) => { if (Number(m) < month && Object.keys(e.gf[m] || {}).length) mark(m); });
+      if (e.gd && !Object.keys(e.gd).length) delete e.gd;
       if (e.g) { Object.keys(e.g).forEach((m) => { if (Number(m) < month) delete e.g[m]; }); if (!Object.keys(e.g).length) delete e.g; }
+      if (e.gf) { Object.keys(e.gf).forEach((m) => { if (Number(m) < month) delete e.gf[m]; }); if (!Object.keys(e.gf).length) delete e.gf; }
+      if (e.dx) { Object.keys(e.dx).forEach((m) => { if (Number(m) < month - 1) delete e.dx[m]; }); if (!Object.keys(e.dx).length) delete e.dx; }
       // Prize cards stay in the link through the month after their reveal, so the crew can still see who owes what.
       if (e.y) { Object.keys(e.y).forEach((m) => { if (Number(m) < month - 1) delete e.y[m]; }); if (!Object.keys(e.y).length) delete e.y; }
       if (!e.w) return;
@@ -314,7 +385,7 @@
 
   const api = {
     MAX_CREW, beatOn, isRevealWeek, monthOf, revealWeekOf, guessWindow, guessOf, firstSunday, addDays, daysBetween, weekday, forkPlaces, placeOrder,
-    newCrew, join, seal, cameTrue, vouchers, prizes, pulls, binder, claim, cardNo, stampedIn, trailWord, bounty, vote, uphill, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
+    newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, binder, claim, cardNo, stampedIn, trailWord, bounty, vote, uphill, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
     pids, crew, nameOf, who, sealed, freeCats, answers, forkResult, postcard, merge, trim, hash, me,
   };
   root.SP_GAME = api;

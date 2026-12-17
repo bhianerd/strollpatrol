@@ -164,7 +164,7 @@ test("Sunday postcard: chosen place, only OK'd Campfire lines, week-4 reveal", (
   assert.deepEqual(pc.stamped.sort(), ["p1", "p2"]);
   assert.equal(pc.reveal, null);
   const w4 = G.postcard(st, 4);
-  assert.deepEqual(w4.reveal, [{ pid: "p2", name: "Lee", guess: "We actually do a call" }]);
+  assert.deepEqual(w4.reveal, [{ about: null, name: null, guesses: [{ pid: "p2", about: null, guess: "We actually do a call", name: "Lee" }] }]);
 });
 
 test("merge: two friends answering from the same bubble lose nothing", () => {
@@ -257,13 +257,14 @@ test("a late guess reveals with the month it was sealed for, and each month reve
   st = G.seal(st, "p1", "We actually do a call"); // at the Trailhead
   st = G.seal(st, "p2", "Someone visits someone", G.guessWindow(SUN, G.addDays(SUN, 27)).month); // late: week 4 Saturday
   assert.deepEqual(G.sealed(st), ["p1", "p2"]);
-  assert.deepEqual(G.postcard(st, 4).reveal.map((g) => g.guess), ["We actually do a call", "Someone visits someone"]);
+  const guesses = (w) => G.postcard(st, w).reveal.flatMap((x) => x.guesses.map((g) => ({ pid: g.pid, name: g.name, guess: g.guess })));
+  assert.deepEqual(guesses(4).map((g) => g.guess), ["We actually do a call", "Someone visits someone"]);
   // Month 2: Kit (who never guessed) and Sam both seal; month 1's guesses don't come back on week 8.
   st = G.seal(st, "p3", "Kit finally visits", 2);
   st = G.seal(st, "p1", "Lee learns to bake", 2);
   assert.equal(st.p.p1.th, "We actually do a call", "month 1's guess keeps its old place for older builds");
   assert.deepEqual(G.sealed(st, 2), ["p1", "p3"]);
-  assert.deepEqual(G.postcard(st, 8).reveal, [{ pid: "p1", name: "Sam", guess: "Lee learns to bake" }, { pid: "p3", name: "Kit", guess: "Kit finally visits" }]);
+  assert.deepEqual(guesses(8), [{ pid: "p1", name: "Sam", guess: "Lee learns to bake" }, { pid: "p3", name: "Kit", guess: "Kit finally visits" }]);
   assert.equal(G.postcard(st, 5).reveal, null);
   assert.deepEqual(G.postcard(st, 12).reveal, [], "month 3: nobody sealed one");
   // Sealing "" (skip) for month 2 leaves no entry behind.
@@ -325,7 +326,7 @@ test("a guess that came true wins a prize card: vouched by a friend, drawn the s
   assert.deepEqual(pz.by, ["p2", "p3"]);
   assert.notEqual(pz.giver, "p1", "the winner never owes themselves");
   assert.ok(["r", "l"].includes(pz.rarity), "a guess wins a rare or legendary card");
-  assert.equal(pz.text, G.cardNo(pz.card).x(G.nameOf(st, pz.giver), "Sam"));
+  assert.equal(pz.text, C.owes(G.nameOf(st, pz.giver), "Sam", G.cardNo(pz.card).o));
   // Another phone that saw the vouches in the other order draws the same card.
   let other = G.cameTrue(G.cameTrue(G.seal(G.seal(crew3(), "p1", "We actually do a call"), "p2", "Lee learns to juggle"), "p3", 1, "p1"), "p2", 1, "p1");
   assert.deepEqual(G.prizes(other, 1), G.prizes(st, 1));
@@ -348,14 +349,14 @@ test("prize cards stay in the link through the month after their reveal", () => 
 });
 
 // ---------- the trail deck ----------
-test("the deck: 50 numbered cards, mostly common, each tagged remote or in person, each line naming both friends", () => {
+test("the deck: 50 numbered cards, mostly common, each tagged remote or in person, each line saying who owes whom", () => {
   assert.equal(C.CARDS.length, 50);
   C.CARDS.forEach((c, i) => {
     assert.equal(c.n, i + 1);
     assert.ok(["c", "r", "l"].includes(c.r) && ["remote", "in person"].includes(c.m) && c.i && c.t, c.t);
-    const long = "A".repeat(C.NAME_LIMIT), t = c.x("Kit", "Sam");
-    assert.match(t, /Kit/); assert.match(t, /Sam/);
-    assert.ok(c.x(long, long).length <= 100, t);
+    const long = "A".repeat(C.NAME_LIMIT), t = C.owes("Kit", "Sam", c.o);
+    assert.match(t, /^Kit owes Sam /); assert.match(C.owes("You", "Sam", c.o), /^You owe Sam /);
+    assert.ok(C.owes(long, long, c.o).length <= 100, t);
   });
   const n = (r) => C.CARDS.filter((c) => c.r === r).length;
   assert.ok(n("c") > n("r") && n("r") > n("l") && n("l") > 0);
