@@ -101,10 +101,15 @@ def main():
             if want.lower() not in txt.lower(): sim.issues.append(f"postcard is missing {want!r}")
         sim.shot("05-postcard-stamps")
         sim.step("Sun", "Friend 3", "play all", SPY + tap("Play all 2"))
-        time.sleep(8)
-        ev = json.loads(events(sim))
-        plays = [e for e in ev if e.startswith("playing:") and not e.startswith("playing:take")]
-        ends = [e for e in ev if e.startswith("ended:") and not e.startswith("ended:take")]
+        # The two stamps run 9 seconds or so back to back, plus loading each from iCloud: wait for both
+        # to end (up to 30 seconds) rather than a fixed time.
+        deadline = time.time() + 30
+        while True:
+            time.sleep(2)
+            ev = json.loads(events(sim))
+            plays = [e for e in ev if e.startswith("playing:") and not e.startswith("playing:take")]
+            ends = [e for e in ev if e.startswith("ended:") and not e.startswith("ended:take")]
+            if len(ends) >= 2 or time.time() > deadline: break
         if len({p.split()[0] for p in plays}) < 2 or len(ends) < 2: sim.issues.append(f"Play all didn't play both stamps: {ev}")
         sim.shot("06-after-play-all")
     finally:
