@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.5 (build 21)
+
+What to Test:
+
+- A trail started on a Thursday shows that day's picture bounty at the top of the trailhead, right under the title, so you don't have to scroll to find it. Snap what's in front of you and add one word.
+- Everything else plays as in build 20.
+
 ## 0.9.4 (build 20)
 
 What to Test:
