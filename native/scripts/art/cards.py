@@ -20,13 +20,17 @@ def _is_eye(p):
 def _is_mouth(p):
     return p["tag"] == "path" and str(p["a"].get("d", "")).startswith(("M120 12", "M120 13", "M106 13", "M106 14"))
 def face(parts, f, line=O, my=136):
-    out = [p for p in parts if not _is_eye(p) and not (f in ("shock", "sing") and _is_mouth(p))]
+    out = [p for p in parts if not _is_eye(p) and not (f in ("shock", "sing", "smirk") and _is_mouth(p))]
     if f == "sleep":
         out += [el("path", stroke=line, sw=4.5, d=f"M{x-8} 108 Q{x} 116 {x+8} 108") for x in (93, 147)]
     elif f in ("happy", "sing"):
         out += [el("path", stroke=line, sw=4.5, d=f"M{x-8} 113 Q{x} 102 {x+8} 113") for x in (93, 147)]
     elif f == "flat":
         out += [el("path", stroke=line, sw=5, d=f"M{x-9} 110 L{x+9} 110") for x in (93, 147)]
+    elif f == "smirk":
+        out += [el("path", stroke=line, sw=5, d=f"M{x-9} 111 Q{x} 106 {x+9} 111") for x in (93, 147)]
+        out += [el("path", stroke=line, sw=4.5, d="M136 94 L158 88"), el("path", stroke=line, sw=4.5, d="M84 98 L104 98"),
+                el("path", stroke=line, sw=4.5, d="M120 124 L120 132"), el("path", stroke=line, sw=4.5, d="M104 140 Q122 146 140 132")]
     elif f == "shock":
         for x in (93, 147):
             out += [el("circle", fill="#fff", sw=4, cx=x, cy=106, r=12), el("circle", fill="#1a1314", stroke="none", cx=x, cy=107, r=5)]
@@ -136,12 +140,15 @@ owl = (f'<path d="M240 60 h60" stroke="#6b4426" stroke-width="7" stroke-linecap=
        f'<circle cx="256" cy="36" r="6" fill="#fffaf0" {S}/><circle cx="268" cy="36" r="6" fill="#fffaf0" {S}/>'
        f'<path d="M252 36 h8 M264 36 h8" stroke="{O}" stroke-width="3" stroke-linecap="round"/>'
        f'<path d="M260 44 l2 4 l2 -4 Z" fill="#f0b838" stroke="{O}" stroke-width="2"/>')
-ART["dare-1"] = svg(sky("#f4a582", "#f7dfa6", "d1")
-    + f'<path d="M120 0 L60 200 H230 L170 0 Z" fill="#fffaf0" opacity=".35"/>'
-    + hill("M-5 160 Q120 140 305 158 V205 H-5 Z", "#7da463")
+ART["dare-1"] = svg(sky("#3b2150", "#b8577a", "d1")
+    + "".join(star(x, y, r) for x, y, r in [(24, 22, 4), (64, 40, 3), (150, 18, 3.5), (200, 34, 2.5)])
+    + f'<path d="M120 0 L60 200 H230 L170 0 Z" fill="#ffe7f3" opacity=".22"/>'
+    + hill("M-5 160 Q120 140 305 158 V205 H-5 Z", "#4f6a4a")
     + stump(92, 156, 106, 26)
     + at(kitty("black", "sing"), 85, 46, 0.46) + mic
-    + note(60, 64, 1.1) + note(36, 104, .9) + note(226, 110, 1) + owl)
+    + note(54, 70, 1.1, "#ffd6ea") + note(30, 112, .9, "#ffd6ea")
+    + at(capy("smirk"), 206, 96, 0.36)
+    + owl)
 
 for name, s in ART.items():
     open(os.path.join(OUT, name + ".svg"), "w").write(s)

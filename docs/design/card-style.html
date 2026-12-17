@@ -17,7 +17,7 @@ h2{margin:0;font-size:18px} .cap{margin:2px 0 14px;color:var(--mut);font-size:14
   position:relative;margin:0;width:var(--w);aspect-ratio:5/7;font-size:calc(var(--w)/20);border-radius:1.1em;
   background:#5a3a22;padding:.55em;box-shadow:0 .5em 1.2em rgba(40,25,10,.28),inset 0 0 0 .14em #3e2614;
   transform:perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));transition:transform .25s ease;touch-action:none;outline:none;user-select:none}
-.tc.r{--edge:#4a8fc0;--gemc:#3f7fb3} .tc.l{--edge:#e0a52a;--gemc:#c7820f;--panel:#fff7e2} .tc.d{--edge:#d9634a;--gemc:#c8513a;--panel:#fff3ec}
+.tc.r{--edge:#4a8fc0;--gemc:#3f7fb3} .tc.l{--edge:#e0a52a;--gemc:#c7820f;--panel:#fff7e2} .tc.d{--edge:#6e3384;--gemc:#a8324f;--panel:#faf0f6;background:#24122c;box-shadow:0 .5em 1.4em rgba(60,10,70,.45),inset 0 0 0 .14em #12081a}
 .frame{height:100%;border-radius:.7em;background:var(--panel);border:.32em solid var(--edge);display:flex;flex-direction:column;padding:.45em .5em .35em;gap:.32em;color:#3a2a1c;overflow:hidden}
 .plate{display:flex;align-items:center;gap:.4em;background:var(--edge);color:#fff;border-radius:.55em;padding:.22em .5em;font-size:1.02em;box-shadow:inset 0 -.12em 0 rgba(0,0,0,.18)}
 .plate b{flex:1;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 .06em 0 rgba(0,0,0,.25)}
@@ -30,7 +30,7 @@ h2{margin:0;font-size:18px} .cap{margin:2px 0 14px;color:var(--mut);font-size:14
 .tier{text-transform:uppercase;letter-spacing:.08em;font-weight:800;color:var(--gemc)}
 .joke{margin:0;font-style:italic;font-size:.78em;line-height:1.3;color:#6a5440;text-align:left;flex:1}
 .owe{margin:0;font-weight:800;font-size:.86em;line-height:1.25;text-align:left;background:#f3ead8;border-radius:.4em;padding:.3em .45em}
-.tc.d .owe{background:#fde3d8} .owe em{font-style:normal;color:var(--gemc)}
+.tc.d .owe{background:#f3dff0} .owe em{font-style:normal;color:var(--gemc)}
 .foot{font-size:.6em;color:#9a8670;display:flex;justify-content:center;letter-spacing:.04em}
 
 /* foil: our own effect, plain gradients and opacity (no blend modes) */
@@ -52,9 +52,24 @@ h2{margin:0;font-size:18px} .cap{margin:2px 0 14px;color:var(--mut);font-size:14
   clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)}
 @keyframes tw{0%,100%{opacity:0;transform:scale(.3)}45%{opacity:1;transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){.holo,.foil,.sp{animation:none!important} .sp{opacity:.8}}
+
+/* dare: evil foil, a dark purple and red ooze with a glitch now and then */
+.tc.d .plate{background:linear-gradient(90deg,#4e2566,#a8324f)}
+.tc.d .tier{color:#8a2f6a} .tc.d .gem{background:#3a1846;box-shadow:0 0 0 .12em #ff5a6e} .gem svg{width:1.1em;height:1.1em;display:block}
+.tc.d > .foil{opacity:.55;border-radius:1.1em;
+  background:repeating-linear-gradient(168deg,rgba(110,30,140,0) 0 1.4em,rgba(150,40,150,.32) 2.1em,rgba(110,30,140,0) 2.9em),
+             repeating-linear-gradient(12deg,rgba(200,40,70,0) 0 1.8em,rgba(210,40,80,.26) 2.4em,rgba(200,40,70,0) 3.1em);
+  background-size:100% 8.7em,100% 9.3em;animation:ooze 10s linear infinite}
+@keyframes ooze{to{background-position:0 8.7em,0 -9.3em}}
+.tc.d.live > .foil{animation:none;background-position:0 calc(var(--mx) * .09),0 calc(var(--my) * -.09)}
+.tc.d > .glare{opacity:1;border-radius:1.1em;background:radial-gradient(circle at var(--mx) var(--my),rgba(255,90,200,.26),rgba(255,90,200,0) 40%)}
+.glitch{position:absolute;left:-5%;right:-5%;height:.55em;top:30%;opacity:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(255,40,140,0),rgba(255,40,140,.5) 30%,rgba(70,240,255,.4) 60%,rgba(255,40,140,0));animation:glitch 5s steps(1) infinite}
+@keyframes glitch{0%,84%{opacity:0}85%{opacity:1;top:20%;transform:translateX(-5%)}87%{top:62%;transform:translateX(4%)}89%{top:41%;transform:translateX(-2%)}91%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.tc.d > .foil,.glitch{animation:none!important}}
 </style></head><body>
 <header><h1>Stroll Patrol card style</h1>
-<p>One template for all 50 cards and the 15 dares. Each card has a funny patrol scene, its name and rarity gem, a short joke, and who owes whom. Drag across the rare and legendary cards to see the foil move. On a phone in the app it follows the tilt.</p></header>
+<p>One template for all 50 cards and the 15 dares. Each card has a funny patrol scene, its name and rarity gem, a short joke, and who owes whom. Drag across the rare, legendary and dare cards to see the foil move. On a phone in the app it follows the tilt.</p></header>
 <main><section><h2>Common</h2><p class="cap">Matte. Most cards, and every weekly Sunday pull.</p><figure class="tc c" tabindex="0">
   <div class="frame">
     <div class="plate"><span class="gem">●</span><b>Coffee</b><span class="no">#29</span></div>
@@ -273,10 +288,10 @@ h2{margin:0;font-size:18px} .cap{margin:2px 0 14px;color:var(--mut);font-size:14
     <div class="foot">Stroll Patrol · 47 / 50</div>
   </div>
   <div class="foil"></div><div class="glare"></div><i class="sp" style="left:12%;top:18%;animation-delay:0s"></i><i class="sp" style="left:84%;top:12%;animation-delay:0.7s"></i><i class="sp" style="left:76%;top:48%;animation-delay:1.4s"></i><i class="sp" style="left:18%;top:62%;animation-delay:2.1s"></i><i class="sp" style="left:88%;top:80%;animation-delay:0.4s"></i><i class="sp" style="left:50%;top:8%;animation-delay:1.8s"></i>
-</figure></section><section><h2>Dare</h2><p class="cap">Matte coral. Only for someone who got every guess wrong, at most once a month.</p><figure class="tc d" tabindex="0">
+</figure></section><section><h2>Dare</h2><p class="cap">Evil foil: a purple and red shimmer that oozes and glitches now and then. Only for someone who got every guess wrong, once a month at most.</p><figure class="tc d" tabindex="0">
   <div class="frame">
-    <div class="plate"><span class="gem">!</span><b>Karaoke memo</b><span class="no">Dare 1</span></div>
-    <div class="art"><svg preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><defs><linearGradient id="d1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4a582"/><stop offset="1" stop-color="#f7dfa6"/></linearGradient></defs><rect width="300" height="200" fill="url(#d1)"/><path d="M120 0 L60 200 H230 L170 0 Z" fill="#fffaf0" opacity=".35"/><path d="M-5 160 Q120 140 305 158 V205 H-5 Z" fill="#7da463" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M92 156 v26 q53.0 10 106 0 v-26 Z" fill="#9a6a3c" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="145.0" cy="156" rx="53.0" ry="9" fill="#d9b07a" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="145.0" cy="156" rx="26.5" ry="4.5" fill="none" stroke="#b5874f" stroke-width="2.5"/><g transform="translate(85 46) scale(0.46 0.46)"><path d="M176 206 C214 200 214 150 196 132" fill="none" stroke="#d6cfc2" stroke-width="46" stroke-linejoin="round" stroke-linecap="round"/>
+    <div class="plate"><span class="gem"><svg viewBox="0 0 24 24" aria-label="devil paw"><path d="M7 5 L8.6 1.6 L9.6 5.4Z M17 5 L15.4 1.6 L14.4 5.4Z" fill="#ff5a6e"/><ellipse cx="12" cy="15.5" rx="5.2" ry="4.4" fill="#ffd9ec"/><circle cx="6.2" cy="10" r="2.1" fill="#ffd9ec"/><circle cx="9.6" cy="6.9" r="2.2" fill="#ffd9ec"/><circle cx="14.4" cy="6.9" r="2.2" fill="#ffd9ec"/><circle cx="17.8" cy="10" r="2.1" fill="#ffd9ec"/></svg></span><b>Karaoke memo</b><span class="no">Dare 1</span></div>
+    <div class="art"><svg preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 200"><defs><linearGradient id="d1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2150"/><stop offset="1" stop-color="#b8577a"/></linearGradient></defs><rect width="300" height="200" fill="url(#d1)"/><path d="M24 18 Q24 22 28 22 Q24 22 24 26 Q24 22 20 22 Q24 22 24 18 Z" fill="#fff6c8"/><path d="M64 37 Q64 40 67 40 Q64 40 64 43 Q64 40 61 40 Q64 40 64 37 Z" fill="#fff6c8"/><path d="M150 14.5 Q150 18 153.5 18 Q150 18 150 21.5 Q150 18 146.5 18 Q150 18 150 14.5 Z" fill="#fff6c8"/><path d="M200 31.5 Q200 34 202.5 34 Q200 34 200 36.5 Q200 34 197.5 34 Q200 34 200 31.5 Z" fill="#fff6c8"/><path d="M120 0 L60 200 H230 L170 0 Z" fill="#ffe7f3" opacity=".22"/><path d="M-5 160 Q120 140 305 158 V205 H-5 Z" fill="#4f6a4a" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M92 156 v26 q53.0 10 106 0 v-26 Z" fill="#9a6a3c" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="145.0" cy="156" rx="53.0" ry="9" fill="#d9b07a" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><ellipse cx="145.0" cy="156" rx="26.5" ry="4.5" fill="none" stroke="#b5874f" stroke-width="2.5"/><g transform="translate(85 46) scale(0.46 0.46)"><path d="M176 206 C214 200 214 150 196 132" fill="none" stroke="#d6cfc2" stroke-width="46" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M56 92 L60 24 L108 58 Z" fill="#d6cfc2" stroke="#d6cfc2" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M184 92 L180 24 L132 58 Z" fill="#d6cfc2" stroke="#d6cfc2" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
 <ellipse cx="90" cy="228" rx="22" ry="12" fill="#d6cfc2" stroke="#d6cfc2" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
@@ -307,7 +322,40 @@ h2{margin:0;font-size:18px} .cap{margin:2px 0 14px;color:var(--mut);font-size:14
 <ellipse cx="172" cy="180" rx="13" ry="16" transform="rotate(-15 172 180)" fill="#262022" stroke="#4a2a14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M85 113 Q93 102 101 113" fill="none" stroke="#f3e6d6" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M139 113 Q147 102 155 113" fill="none" stroke="#f3e6d6" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
-<ellipse cx="120" cy="144" rx="8" ry="11" fill="#7a2e2a" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></g><rect x="176" y="118" width="6" height="30" rx="3" fill="#9a6a3c" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(20 179 133)"/><ellipse cx="184" cy="112" rx="12" ry="16" fill="#9a6a3c" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(20 184 112)"/><path d="M176 104 l8 4" stroke="#6b4426" stroke-width="3" stroke-linecap="round"/><path d="M178 112 l8 4" stroke="#6b4426" stroke-width="3" stroke-linecap="round"/><path d="M180 120 l8 4" stroke="#6b4426" stroke-width="3" stroke-linecap="round"/><path d="M182 98 l8 4" stroke="#6b4426" stroke-width="3" stroke-linecap="round"/><g transform="translate(60 64) scale(1.1)"><path d="M0 0 v-22 l14 -5 v22" fill="none" stroke="#4a2a14" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="-4" cy="1" rx="6" ry="4.5" fill="#4a2a14"/><ellipse cx="10" cy="-4" rx="6" ry="4.5" fill="#4a2a14"/></g><g transform="translate(36 104) scale(0.9)"><path d="M0 0 v-22 l14 -5 v22" fill="none" stroke="#4a2a14" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="-4" cy="1" rx="6" ry="4.5" fill="#4a2a14"/><ellipse cx="10" cy="-4" rx="6" ry="4.5" fill="#4a2a14"/></g><g transform="translate(226 110) scale(1)"><path d="M0 0 v-22 l14 -5 v22" fill="none" stroke="#4a2a14" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="-4" cy="1" rx="6" ry="4.5" fill="#4a2a14"/><ellipse cx="10" cy="-4" rx="6" ry="4.5" fill="#4a2a14"/></g><path d="M240 60 h60" stroke="#6b4426" stroke-width="7" stroke-linecap="round"/><ellipse cx="262" cy="40" rx="16" ry="20" fill="#a9825a" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M248 24 l4 8 l6 -6 M276 24 l-4 8 l-6 -6" fill="#a9825a" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="256" cy="36" r="6" fill="#fffaf0" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="268" cy="36" r="6" fill="#fffaf0" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M252 36 h8 M264 36 h8" stroke="#4a2a14" stroke-width="3" stroke-linecap="round"/><path d="M260 44 l2 4 l2 -4 Z" fill="#f0b838" stroke="#4a2a14" stroke-width="2"/></svg><div class="holo"></div><div class="glare"></div></div>
+<ellipse cx="120" cy="144" rx="8" ry="11" fill="#7a2e2a" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/></g><rect x="176" y="118" width="6" height="30" rx="3" fill="#9a6a3c" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(20 179 133)"/><ellipse cx="184" cy="112" rx="12" ry="16" fill="#9a6a3c" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" transform="rotate(20 184 112)"/><path d="M176 104 l8 4" stroke="#6b4426" stroke-width="3" stroke-linecap="round"/><path d="M178 112 l8 4" stroke="#6b4426" stroke-width="3" stroke-linecap="round"/><path d="M180 120 l8 4" stroke="#6b4426" stroke-width="3" stroke-linecap="round"/><path d="M182 98 l8 4" stroke="#6b4426" stroke-width="3" stroke-linecap="round"/><g transform="translate(54 70) scale(1.1)"><path d="M0 0 v-22 l14 -5 v22" fill="none" stroke="#ffd6ea" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="-4" cy="1" rx="6" ry="4.5" fill="#ffd6ea"/><ellipse cx="10" cy="-4" rx="6" ry="4.5" fill="#ffd6ea"/></g><g transform="translate(30 112) scale(0.9)"><path d="M0 0 v-22 l14 -5 v22" fill="none" stroke="#ffd6ea" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="-4" cy="1" rx="6" ry="4.5" fill="#ffd6ea"/><ellipse cx="10" cy="-4" rx="6" ry="4.5" fill="#ffd6ea"/></g><g transform="translate(206 96) scale(0.36 0.36)"><circle cx="54" cy="96" r="14" fill="#d6cfc2" stroke="#d6cfc2" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="186" cy="96" r="14" fill="#d6cfc2" stroke="#d6cfc2" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="90" cy="228" rx="24" ry="12" fill="#d6cfc2" stroke="#d6cfc2" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="150" cy="228" rx="24" ry="12" fill="#d6cfc2" stroke="#d6cfc2" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M120 52 C172 52 198 84 198 134 C198 194 186 226 120 226 C54 226 42 194 42 134 C42 84 68 52 120 52 Z" fill="#d6cfc2" stroke="#d6cfc2" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M72 76 C72 40 90 20 120 20 C150 20 168 40 168 76 Z" fill="#d6cfc2" stroke="#d6cfc2" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="120" cy="78" rx="74" ry="13" fill="#d6cfc2" stroke="#d6cfc2" stroke-width="30" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="54" cy="96" r="14" fill="#ffffff" stroke="#ffffff" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="186" cy="96" r="14" fill="#ffffff" stroke="#ffffff" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="90" cy="228" rx="24" ry="12" fill="#ffffff" stroke="#ffffff" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="150" cy="228" rx="24" ry="12" fill="#ffffff" stroke="#ffffff" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M120 52 C172 52 198 84 198 134 C198 194 186 226 120 226 C54 226 42 194 42 134 C42 84 68 52 120 52 Z" fill="#ffffff" stroke="#ffffff" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M72 76 C72 40 90 20 120 20 C150 20 168 40 168 76 Z" fill="#ffffff" stroke="#ffffff" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="120" cy="78" rx="74" ry="13" fill="#ffffff" stroke="#ffffff" stroke-width="26" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="54" cy="96" r="14" fill="#b8743e" stroke="#4a2a14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="186" cy="96" r="14" fill="#b8743e" stroke="#4a2a14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="54" cy="96" r="6" fill="#8a5228" stroke="none" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="186" cy="96" r="6" fill="#8a5228" stroke="none" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="90" cy="228" rx="24" ry="12" fill="#b8743e" stroke="#4a2a14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="150" cy="228" rx="24" ry="12" fill="#b8743e" stroke="#4a2a14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M120 52 C172 52 198 84 198 134 C198 194 186 226 120 226 C54 226 42 194 42 134 C42 84 68 52 120 52 Z" fill="#b8743e" stroke="#4a2a14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="120" cy="138" rx="37" ry="27" fill="#f8e6c8" stroke="#4a2a14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="120" cy="129" rx="10" ry="6.5" fill="#4a2a14" stroke="none" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="68" cy="176" rx="13" ry="17" transform="rotate(15 68 176)" fill="#8a5228" stroke="#4a2a14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="172" cy="176" rx="13" ry="17" transform="rotate(-15 172 176)" fill="#8a5228" stroke="#4a2a14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M72 76 C72 40 90 20 120 20 C150 20 168 40 168 76 Z" fill="#6f9551" stroke="#4a2a14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M73 46 Q120 56 167 46 L168 62 Q120 72 72 62 Z" fill="#f0b838" stroke="#4a2a14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="120" cy="78" rx="74" ry="13" fill="#6f9551" stroke="#4a2a14" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M84 111 Q93 106 102 111" fill="none" stroke="#4a2a14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M138 111 Q147 106 156 111" fill="none" stroke="#4a2a14" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M136 94 L158 88" fill="none" stroke="#4a2a14" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M84 98 L104 98" fill="none" stroke="#4a2a14" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M120 124 L120 132" fill="none" stroke="#4a2a14" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M104 140 Q122 146 140 132" fill="none" stroke="#4a2a14" stroke-width="4.5" stroke-linejoin="round" stroke-linecap="round"/></g><path d="M240 60 h60" stroke="#6b4426" stroke-width="7" stroke-linecap="round"/><ellipse cx="262" cy="40" rx="16" ry="20" fill="#a9825a" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M248 24 l4 8 l6 -6 M276 24 l-4 8 l-6 -6" fill="#a9825a" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="256" cy="36" r="6" fill="#fffaf0" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><circle cx="268" cy="36" r="6" fill="#fffaf0" stroke="#4a2a14" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/><path d="M252 36 h8 M264 36 h8" stroke="#4a2a14" stroke-width="3" stroke-linecap="round"/><path d="M260 44 l2 4 l2 -4 Z" fill="#f0b838" stroke="#4a2a14" stroke-width="2"/></svg><div class="glitch"></div><div class="holo"></div><div class="glare"></div></div>
     <div class="tags"><span class="pill">🎤 Dare</span><span class="tier">Swap once</span></div>
     <p class="joke">The trail demands a ballad. The owls have asked you to stop.</p>
     <p class="owe"><em>You</em> send a voice memo singing a song the group picks</p>
@@ -315,7 +363,7 @@ h2{margin:0;font-size:18px} .cap{margin:2px 0 14px;color:var(--mut);font-size:14
   </div>
   <div class="foil"></div><div class="glare"></div>
 </figure></section></main>
-<p class="anat"><b>Every card, top to bottom:</b> name plate with the rarity gem (● common, ◆ rare, ★ legendary, ! dare) and its number · framed scene · in-person or remote tag and rarity · joke line · who owes whom · deck number. The frame color tells the tier at a glance: green, blue, gold, coral.</p>
+<p class="anat"><b>Every card, top to bottom:</b> name plate with the rarity gem (● common, ◆ rare, ★ legendary, a little devil paw for dares) and its number · framed scene · in-person or remote tag and rarity · joke line · who owes whom · deck number. The frame color tells the tier at a glance: green, blue, gold, and purple for dares.</p>
 <script>
 document.querySelectorAll('.tc').forEach(c=>{
   const move=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
@@ -326,7 +374,7 @@ document.querySelectorAll('.tc').forEach(c=>{
   c.addEventListener('pointermove',move);c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);move(e);});
   c.addEventListener('pointerleave',reset);c.addEventListener('pointerup',reset);
 });
-if(location.hash=='#tilt')document.querySelectorAll('.tc.r,.tc.l').forEach((c,i)=>{c.classList.add('live');c.style.setProperty('--mx',i?'30%':'72%');c.style.setProperty('--my','30%');c.style.setProperty('--ry',i?'-5deg':'5deg');c.style.setProperty('--rx','3deg');});
+if(location.hash=='#tilt')document.querySelectorAll('.tc.r,.tc.l,.tc.d').forEach((c,i)=>{c.classList.add('live');c.style.setProperty('--mx',['72%','30%','60%'][i]);c.style.setProperty('--my','30%');c.style.setProperty('--ry',i?'-5deg':'5deg');c.style.setProperty('--rx','3deg');});
 addEventListener('deviceorientation',e=>{if(e.gamma==null)return;const x=Math.max(0,Math.min(1,.5+e.gamma/60)),y=Math.max(0,Math.min(1,.5+(e.beta-45)/60));
-  document.querySelectorAll('.tc.r,.tc.l').forEach(c=>{c.classList.add('live');c.style.setProperty('--mx',x*100+'%');c.style.setProperty('--my',y*100+'%');});});
+  document.querySelectorAll('.tc.r,.tc.l,.tc.d').forEach(c=>{c.classList.add('live');c.style.setProperty('--mx',x*100+'%');c.style.setProperty('--my',y*100+'%');});});
 </script></body></html>
