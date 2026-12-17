@@ -287,12 +287,20 @@
       faces(G.crew(S.st)));
   }
 
+  // Your own sealed guess stays on every day's screen until the reveal, so you don't forget what it was.
+  // Only you see it; friends see it on the reveal postcard.
+  function yourGuess(text, reveal) {
+    return h("div", { class: "card yourguess" }, h("b", {}, "Your sealed guess"), h("p", {}, text),
+      h("p", { class: "fine" }, S.sent === "seal" ? `Sealed. Nobody else sees it until week ${reveal}.` : `Only you can see this until week ${reveal}.`));
+  }
+
   // A small "seal your guess" card on every day's screen for anyone without a guess for the month
   // that's open: skipped at the Trailhead, joined late, or a new month. Never locked out.
   function sealLater() {
     if (!inCrew()) return null;
     const win = guessWin(); const d = S.draft;
-    if (G.guessOf(S.st, S.me, win.month)) return S.sent === "seal" ? h("div", { class: "done" }, `Sealed. Nobody sees it until week ${win.reveal}.`) : null;
+    const mine = G.guessOf(S.st, S.me, win.month);
+    if (mine) return yourGuess(mine, win.reveal);
     const label = win.month === 1 ? "You skipped your trailhead guess. Seal one now" : `Seal a guess for weeks ${win.reveal - 3} to ${win.reveal}`;
     if (!d.sealOpen) return h("button", { class: "ghost", onclick: () => { d.sealOpen = true; render(); } }, label);
     const ta = h("textarea", { maxLength: C.TRAILHEAD.limit, value: d.guess || "", placeholder: "Type any guess you like", oninput: (e) => { d.guess = e.target.value; } });

@@ -99,6 +99,7 @@ def typ(ph, v): return f"await type({json.dumps(ph)}, {json.dumps(v)});"
 def nochips(): return 'if (document.querySelector("#app .chips")) throw new Error("sample guesses are back on the guess screen");'
 # The prize card's label is uppercased by CSS, and innerText follows it, so look for the card itself.
 PRIZE = 'if (!document.querySelector("#app .prize p")) throw new Error("no prize card");'
+def MINE(t): return f'const yg = document.querySelector("#app .yourguess p"); if (!yg || yg.textContent !== {json.dumps(t)}) throw new Error("own guess not shown: " + (yg ? yg.textContent : "none"));'
 def has(t): return f'if (!document.getElementById("app").innerText.includes({json.dumps(t)})) throw new Error("not on screen: " + {json.dumps(t)});'
 
 
@@ -176,8 +177,12 @@ def play(sim, start, days):
                              + has("For example: someone will finally win at pickleball.")
                              + 'if (document.querySelector("#app .card.seal .chips")) throw new Error("sample guesses are back on the seal card");'
                              + typ("Type any guess you like", "Mo finally learns to bake") + tap("Seal it")
-                             + has("Sealed. Nobody sees it until week 4."))
+                             + has("Sealed. Nobody else sees it until week 4."))
                     sim.shot(f"{tag}-friend2-sealed-late")
+                    # Each friend's own sealed guess stays in view (only to them) when they open the app again.
+                    sim.step(d.isoformat(), "Friend 3", "others' guess stays sealed", seat("Friend 3") + MINE("Someone adopts a real cat")
+                             + 'if (document.getElementById("app").innerText.includes("Mo finally learns to bake")) throw new Error("Mo\'s guess shows to Juno");')
+                    sim.step(d.isoformat(), "Friend 2", "own guess still shown", seat("Friend 2") + MINE("Mo finally learns to bake") + has("Only you can see this until week 4."))
         elif beat == "fork":
             votes = {"You": 0, "Friend 2": 1, "Friend 3": 0}
             for s in SEATS:
@@ -214,7 +219,7 @@ def play(sim, start, days):
                 sim.step(d.isoformat(), "Friend 3", "back to Juno", seat("Friend 3"))
                 sim.step(d.isoformat(), "Friend 3", "seal month 2 guess", tap("Seal a guess for weeks 5 to 8")
                          + typ("Type any guess you like", "We all meet up in person") + tap("Seal it")
-                         + has("Sealed. Nobody sees it until week 8."))
+                         + has("Sealed. Nobody else sees it until week 8."))
                 sim.shot(f"{tag}-friend3-month2")
             if week >= 4: break
         day += 1

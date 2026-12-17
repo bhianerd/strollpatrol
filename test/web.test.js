@@ -287,7 +287,7 @@ test("the month's guess stays open: a late joiner, a Saturday-only friend, and a
   await click(t.d, "You skipped your trailhead guess. Seal one now");
   await type(t.w, t.d.querySelector(".card.seal textarea"), "Someone visits someone");
   await click(t.d, "Seal it");
-  assert.match(text(t.d), /Sealed\. Nobody sees it until week 4\./);
+  assert.match(text(t.d), /Sealed\. Nobody else sees it until week 4\./);
   const sealBubble = sends[sends.length - 1].bubble;
   assert.strictEqual(sealBubble.caption, "A guess got sealed");
   assert.strictEqual(sealBubble.sub, "Sealed until week 4");
@@ -302,6 +302,15 @@ test("the month's guess stays open: a late joiner, a Saturday-only friend, and a
   assert.equal(t.d.querySelector(".card.seal .eg").textContent, require("../core/content.js").TRAILHEAD.eg, "one example in plain words instead");
   await type(t.w, t.d.querySelector(".card.seal textarea"), "Someone picks up a new hobby");
   await click(t.d, "Seal it");
+
+  // Your own sealed guess stays in view, so nobody forgets it before the reveal: Kit's still shows when
+  // Kit opens Stroll Patrol again, and only to Kit.
+  await seat(t, 2);
+  assert.equal(t.d.querySelector(".yourguess p").textContent, "Someone visits someone");
+  assert.match(text(t.d), /Only you can see this until week 4\./);
+  await seat(t, 0);
+  assert.equal(t.d.querySelector(".yourguess p").textContent, "We actually do a call");
+  assert.doesNotMatch(text(t.d), /Someone visits someone|Someone picks up a new hobby/, "friends' guesses stay sealed");
 
   // Week 4 Sunday: all three guesses unseal, and month 2's guess opens.
   await nextDay(t);

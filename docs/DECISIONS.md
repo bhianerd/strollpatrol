@@ -236,3 +236,10 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **State:** each voucher's own entry gets `y: { [month]: [winner pids] }`, so the per-player merge keeps it, and build 16 phones carry it along untouched. The link keeps `y` through the month after its reveal; a test checks the worst case still fits one bubble.
 - **Checks:** `test/core.test.js` (own guess refused, same card on every phone and after a merge, take back, trimming, every card names both friends), `test/web.test.js` (Sam vouches for Lee on week 4, the bubble, Lee's phone shows the same card, the card on week 6), `native/scripts/sim/month.py` (Juno vouches for Abs on the week 4 postcard).
 - **Version:** 0.9.1 build 17, on top of build 16 (Messages-only), so it keeps the Messages stub.
+
+## 2026-12-17 · 0.9.1 build 17 · your own sealed guess stays in view
+
+- **What:** once you seal a month's guess, every day's card shows it back to you ("Your sealed guess", "Only you can see this until week N"). Friends still see nobody's guess until the reveal postcard. Before, the guess showed only for a moment after "Seal it" and then disappeared from your own phone until the reveal.
+- **Why:** Abs: "And also for the prediction, can we persist it so we don't forget what itbwas".
+- **State:** nothing new. The guess was already kept in the link (`th`, `g`) until its reveal; only the screen hid it.
+- **Checks:** `test/web.test.js` (Kit and Sam each see only their own guess before week 4), `native/scripts/sim/month.py` (Mo sees their late guess after switching away and back; Juno sees their own and not Mo's).
