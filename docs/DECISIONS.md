@@ -226,3 +226,10 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Numbering:** 0.9.0 build 16, after PR #6 (the month's guess, 0.8.9 build 15). Build 15 still has the guide app, so iPhones on build 11 or older refuse it too; build 16 carries both changes.
 - **Daily Doodle and MapTap Chat:** no Mac change for them.
 
+## 2026-12-17 · 0.9.2 build 18 · the trail mic keeps your place
+
+- **Problem:** Abs, build 16 on his iPhone: "Ok the mic works but seems to make me start over the trail? It doesn't persist?"
+- **Likely cause (not seen on a phone):** Messages hands the iMessage app the chat again after the microphone question (and after other trips out), and every time it did, the page started from scratch: it dropped the half-done answer, the recorded take and the "sent" note, and rebuilt the trail only from the selected bubble and this phone's saved copy. With no bubble selected and no saved copy, that is an empty trail, so the page offered to start one. The phone's copy was only written when this phone sent a bubble, so a crew that reached the phone only in someone else's bubble wasn't kept.
+- **What:** the iMessage app now passes the chat to the page. When the same chat, player and day open again, the page keeps what's on screen (merged with anything newer from the bubble). A different chat or day starts fresh as before. Opening from a bubble also saves this phone's copy right away.
+- **Checks:** `test/voice.test.js` (reopening the same chat keeps the trail and the take, a different chat starts fresh, a bubble-only crew is saved), and `native/scripts/sim/voice.py`, now in the Cloud Mac "voice" and "all" runs, which reopens the same chat after recording with the real recorder and checks the week, the crew and the take.
+- **Version:** 0.9.2 build 18 (PR 10's prize cards hold 0.9.1 build 17).

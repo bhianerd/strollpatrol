@@ -6,7 +6,8 @@ microphone to the app first, so no permission prompt appears. The simulator reco
 input, so takes may be quiet; the check is that the real recorder, the encrypted save and playback
 all answer the page, not how it sounds.
 
-Path: Sunday kickoff. You and Friend 2 join. Tuesday: You records 3 seconds, hears it back, saves.
+Path: Sunday kickoff. You and Friend 2 join. Tuesday: You records 3 seconds; Messages opens the same chat
+again (as after the microphone question) and the trail and the take are still there; You hears it back, saves.
 Friend 2 sees You's face but no player. Thursday: Friend 2 records and saves. Sunday: Friend 3's
 view of the postcard lists both stamps; Play all plays them one after another.
 
@@ -70,6 +71,16 @@ def main():
         sim.step("Tue", "You", "scroll to mic", 'document.querySelector("#app .mic").scrollIntoView(); await sleep(400);')
         sim.shot("01-mic-tuesday")
         record(sim, "Tue", "You"); sim.shot("02-take-ready")
+        # Messages hands the iMessage app the same chat again after the microphone question (Abs, build 16:
+        # "seems to make me start over the trail"), with no bubble selected and nothing saved on the phone.
+        # The trail, the crew and the take must all still be there.
+        bar0 = (sim.step("Tue", "You", "before reopening", "await sleep(100);") or {}).get("bar", "")
+        seen = sim.step("Tue", "You", "Messages opens it again", 'const S = SP_APP._state; await SP_APP.load({ token: "", saved: "", me: S.me, chat: S.chat, today: S.today, mode: "expanded" }); document.querySelector("#app .mic").scrollIntoView(); await sleep(400);')
+        if (seen or {}).get("bar", "") != bar0 or "Week 1" not in bar0: sim.issues.append(f"reopening moved the trail: {bar0!r} -> {(seen or {}).get('bar')!r}")
+        if "Your stamp" not in (seen or {}).get("text", ""): sim.issues.append("reopening lost the recorded take")
+        crew = sim.js("const st = SP_APP._state.st; return JSON.stringify(st ? Object.keys(st.p).length : 0)")
+        if crew != 3: sim.issues.append(f"reopening lost the crew: {crew!r} players, want 3")
+        sim.shot("02b-after-reopen")
         sim.step("Tue", "You", "hear it back", 'await tap([...document.querySelectorAll("#app .recbig")].map(b=>b.innerText.trim()).find(t=>t.startsWith("▶ Your stamp")));')
         wait_for(sim, "playing:take"); wait_for(sim, "ended:take", 10)
         sim.step("Tue", "You", "save", tap("Save for Sunday"))

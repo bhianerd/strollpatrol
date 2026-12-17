@@ -4,12 +4,12 @@
 (function (root) {
   const G = root.SP_GAME, A = root.SP_APP;
   const SEATS = [{ id: "seat0001", label: "You" }, { id: "seat0002", label: "Friend 2" }, { id: "seat0003", label: "Friend 3" }];
-  const P = { seat: 0, chat: null, saved: {}, start: null, offset: 0, log: [] };
+  const P = { seat: 0, chat: null, saved: {}, start: null, offset: 0, log: [], round: 0 };
 
   const today = () => G.addDays(P.start, P.offset);
   async function open() {
     const seat = SEATS[P.seat].id;
-    await A.load({ token: P.chat, saved: P.saved[seat] || null, me: seat, today: today(), mode: "expanded", playground: true });
+    await A.load({ token: P.chat, saved: P.saved[seat] || null, me: seat, chat: `playground-${P.round}`, today: today(), mode: "expanded", playground: true });
     bar();
   }
 
@@ -47,10 +47,10 @@
     el.replaceChildren(
       ...SEATS.map((s, i) => btn(s.label, i === P.seat, () => { P.seat = i; open(); })),
       btn("Next day ›", false, () => { P.offset++; open(); }),
-      btn("Reset", false, () => { P.chat = null; P.saved = {}; P.offset = 0; P.log = []; open(); }),
+      btn("Reset", false, () => { P.chat = null; P.saved = {}; P.offset = 0; P.log = []; P.round++; open(); }),
       span, log);
   }
 
-  function start({ today: t }) { P.start = t; P.offset = 0; return open(); }
+  function start({ today: t }) { P.start = t; P.offset = 0; P.round++; return open(); }
   root.SP_PLAY = { start, _p: P, SEATS, _voice: V };
 })(typeof window !== "undefined" ? window : globalThis);

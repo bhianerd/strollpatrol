@@ -1,7 +1,8 @@
 # Runs Stroll Patrol on GitHub's cloud Macs, so Abs's Mac can stay off.
 # - Run workflow (Actions tab, or `gh workflow run cloud-mac.yml`): a scripted simulator playthrough of Trail
-#   Playground ("week" by default, "month" for the whole month, "tester" for tester.py where it exists, "all"
-#   for tester.py where it exists and then the whole month), and,
+#   Playground ("week" by default, "month" for the whole month, "tester" for tester.py where it exists, "voice"
+#   for voice.py (the trail mic with the real recorder), "all" for tester.py where it exists, voice.py and then
+#   the whole month), and,
 #   only when upload is ticked, a Release archive uploaded to TestFlight, then What to Test, the Friends group and
 #   beta review on a cheap Linux runner while Apple processes it.
 # - Pull requests that change this workflow or native/scripts/ci/ run "all" once, to test the pipeline.
@@ -16,7 +17,7 @@ on:
       run:
         description: Simulator playthrough before anything else
         type: choice
-        options: [week, month, tester, all, none]
+        options: [week, month, tester, voice, all, none]
         default: week
       upload:
         description: Archive and upload to TestFlight, then What to Test, Friends group and beta review
@@ -55,10 +56,12 @@ jobs:
             month)  native/scripts/ci/sim-run.sh "$OUT/month" month.py ;;
             tester) test -f native/scripts/sim/tester.py || { echo "::error::no tester.py on this branch"; exit 1; }
                     native/scripts/ci/sim-run.sh "$OUT/tester" tester.py ;;
+            voice)  native/scripts/ci/sim-run.sh "$OUT/voice" voice.py ;;
             all)    status=0
                     if [ -f native/scripts/sim/tester.py ]; then
                       native/scripts/ci/sim-run.sh "$OUT/tester" tester.py || status=1
                     fi
+                    native/scripts/ci/sim-run.sh "$OUT/voice" voice.py || status=1
                     native/scripts/ci/sim-run.sh "$OUT/month" month.py || status=1
                     exit $status ;;
           esac
