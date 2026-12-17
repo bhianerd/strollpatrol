@@ -283,6 +283,36 @@ test("a crew that only reached this phone in a bubble is kept on the phone right
   assert.deepStrictEqual(t.errors, []);
 });
 
+test("a tapped bubble opens its trail, not a new one, when Messages changes the chat or player ids", async () => {
+  const t = boot();
+  const A = t.w.SP_APP, saves = [];
+  const host = t.w.SP_HOST;
+  t.w.SP_HOST = (m) => { if (m.type === "save") saves.push(m); else host(m); };
+  let full = crew();
+  full = G.trailWord(full, "p2", 1, "acorn"); // only this phone's copy has Monday's word
+  const crews = { voice123: { token: await X.encode(full), me: "p2" } };
+  const bubble = await X.encode(crew());
+  // The same chat comes back under new ids: no saved copy for "c9", and this phone is now "zz".
+  await A.load({ token: bubble, saved: "", crews, me: "zz", chat: "c9", today: "2026-12-15", mode: "expanded" }); await tick();
+  assert.equal(A._state.me, "p2", "still the same player");
+  assert.doesNotMatch(text(t.d), /Pick your cat|Start a trail|Join the trail/);
+  assert.equal(A._state.st.p.p2.w[1].t, "acorn", "this phone's own copy of the crew is used");
+  assert.equal(saves.at(-1).crew, "voice123");
+  assert.equal(saves.at(-1).pid, "p2");
+  assert.deepStrictEqual(t.errors, []);
+});
+
+test("when Messages opens the app twice for one tap, the newer opening's trail stays on screen", async () => {
+  const t = boot();
+  const A = t.w.SP_APP;
+  const other = G.newCrew({ crewId: "other99", today: KICK, host: "p2", cat: 1, name: "Lee" });
+  const first = A.load({ token: await X.encode(other), saved: "", me: "p2", chat: "c1", today: "2026-12-15", mode: "expanded" });
+  const second = A.load({ token: await X.encode(crew()), saved: "", me: "p2", chat: "c1", today: "2026-12-15", mode: "expanded" });
+  await Promise.all([first, second]); await tick();
+  assert.equal(A._state.st.c, "voice123");
+  assert.deepStrictEqual(t.errors, []);
+});
+
 test("a stamp that has expired from iCloud says so and the rest keep playing", async () => {
   const t = boot();
   await t.w.SP_PLAY.start({ today: KICK }); await tick();
