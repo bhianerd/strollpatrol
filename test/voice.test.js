@@ -214,6 +214,33 @@ test("a denied mic, a missing iCloud sign-in and a failed save each say what to 
   assert.deepStrictEqual(t.errors, []);
 });
 
+test("first time in Messages: Record asks to open the Stroll Patrol app for the mic, and sends nothing", async () => {
+  const t = boot();
+  await t.w.SP_PLAY.start({ today: KICK }); await tick();
+  await join(t, 0, "Orange cat", "Sam");
+  await nextDay(t);
+  // Stand in for the phone's bridge: the mic hasn't been asked for yet, so it answers "askapp".
+  const host = t.w.SP_HOST, seen = [];
+  t.w.SP_HOST = (m) => {
+    seen.push(m.type);
+    if (m.type === "voice.record") setTimeout(() => t.w.SP_APP.voice({ kind: "askapp" }), 0); else host(m);
+  };
+  await click(t.d, "🎙 Record a voice stamp"); await tick();
+  assert.match(text(t.d), /turn on the trail mic once in the Stroll Patrol app/);
+  assert.ok(!seen.includes("send") && !seen.includes("insert"), "tapping Record never sends a bubble");
+  await click(t.d, "Open Stroll Patrol"); await tick();
+  assert.ok(seen.includes("voice.openapp"), "the button asks the phone to open the app");
+  assert.ok(t.d.querySelector(".recbig"), "Record is back for when they return");
+  assert.doesNotMatch(text(t.d), /turn on the trail mic once/);
+
+  // Back from the app with the mic on: Record records.
+  t.w.SP_HOST = host;
+  await click(t.d, "🎙 Record a voice stamp");
+  assert.match(text(t.d), /■ Stop · 0:00/);
+  assert.ok(!seen.includes("send") && !seen.includes("insert"));
+  assert.deepStrictEqual(t.errors, []);
+});
+
 test("a stamp that has expired from iCloud says so and the rest keep playing", async () => {
   const t = boot();
   await t.w.SP_PLAY.start({ today: KICK }); await tick();

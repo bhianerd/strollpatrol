@@ -18,12 +18,27 @@
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.abhikamboji.strollpatrol</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>strollpatrol</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- The trail mic: the Messages extension sends friends here (strollpatrol://mic) to turn the microphone on,
+	     because asking from inside Messages closed the sheet on a real iPhone (CHANGELOG 0.8.8). -->
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Stroll Patrol records short voice stamps that your crew hears on Sunday's postcard.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UILaunchScreen</key>
