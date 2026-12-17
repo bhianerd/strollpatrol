@@ -4,7 +4,7 @@
 
 What to Test:
 
-- The trail mic. On iPhone, tapping "🎙 Record a voice stamp" closed Stroll Patrol right away in builds 9 to 12. Now the first tap shows "Open Stroll Patrol". Tap it, then tap "Turn on the trail mic" and allow the microphone. Go back to your group chat, open Stroll Patrol and tap Record again. Record a few seconds, play it back and tap "Save for Sunday".
+- The trail mic. On iPhone, tapping "Record a voice stamp" on the trail mic closed Stroll Patrol right away in builds 9 to 12. Now the first tap shows "Open Stroll Patrol". Tap it, then tap "Turn on the trail mic" and allow the microphone. Go back to your group chat, open Stroll Patrol and tap Record again. Record a few seconds, play it back and tap "Save for Sunday".
 - You can also turn the mic on any time from the Stroll Patrol app on your home screen.
 - If Stroll Patrol still closes when you tap Record, say so in your feedback.
 - Everything else plays as in build 12.
