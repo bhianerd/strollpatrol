@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 (build 16)
+
+What to Test:
+
+- Stroll Patrol is a Messages-only app again, like build 11. If TestFlight said "an iMessage version of this app is already installed" for builds 12 or 14, this build installs normally over build 11 or older.
+- There's no Stroll Patrol icon on your home screen. The game is in Messages: open a group chat, tap the apps button (+) and pick Stroll Patrol.
+- The trail mic: tap "Record a voice stamp" and allow the microphone when asked. Record a few seconds, play it back and tap "Save for Sunday". If Stroll Patrol closes when you tap Record, say so in your feedback.
+- Everything else plays as in build 11.
+
 ## 0.8.8 (build 14)
 
 What to Test:

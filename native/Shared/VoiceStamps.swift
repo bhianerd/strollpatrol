@@ -23,16 +23,9 @@ final class VoiceStamps: NSObject {
     static let recordType = "Stamp"
     static let keepDays: Double = 35
     private static let savedKey = "sp.voice.saved" // [record id: saved at, seconds since 1970]
-    /// Set once this phone has been sent to the Stroll Patrol app to turn the mic on (see `record`).
-    private static let sentToAppKey = "sp.voice.sentToApp"
-    /// The Stroll Patrol app opens here and asks for the microphone (MessagesApp/GuideApp.swift).
-    static let micURL = URL(string: "strollpatrol://mic")!
 
     private let cloud: Bool
     private let emit: ([String: Any]) -> Void
-    /// In Messages: opens the Stroll Patrol app (the containing app) at `micURL`. Nil in Trail Playground,
-    /// which asks for the microphone itself.
-    var openApp: ((URL) -> Void)?
     private var recorder: AVAudioRecorder?
     private var player: AVAudioPlayer?
     private var playingID: String?
@@ -81,9 +74,6 @@ final class VoiceStamps: NSObject {
         case "save": save(id: Self.validID(msg["id"] as? String), key: Self.key(msg["key"] as? String))
         case "play": play(id: Self.validID(msg["id"] as? String), key: Self.key(msg["key"] as? String))
         case "forget": if let id = Self.validID(msg["id"] as? String) { forget(id) }
-        case "openapp":
-            UserDefaults.standard.set(true, forKey: Self.sentToAppKey)
-            openApp?(Self.micURL)
         default: break
         }
     }
@@ -97,14 +87,10 @@ final class VoiceStamps: NSObject {
         case .granted: beginRecording()
         case .denied: emit(["kind": "denied"])
         case .undetermined:
-            // In Messages the first ask goes through the Stroll Patrol app. Asking from inside the Messages
-            // extension closed the whole sheet on Abs's iPhone (iOS 27.2.1, builds 9 and 11) with no prompt, so
-            // the page shows a button that opens the app, which asks. If the mic still isn't set after that
-            // (the app's answer doesn't reach the extension on some iOS version), ask here as a last resort.
-            if openApp != nil, !UserDefaults.standard.bool(forKey: Self.sentToAppKey) {
-                emit(["kind": "askapp"])
-                return
-            }
+            // Asked from here, in Messages too. In builds 9 and 11 this closed the Messages sheet with no prompt
+            // on Abs's iPhone, most likely because the containing app had no microphone reason; from 0.8.9 the
+            // Messages stub carries one (MessagesApp/Info.plist). The 0.8.8 detour through a home screen app is
+            // gone with that app.
             AVAudioApplication.requestRecordPermission { granted in
                 Task { @MainActor [weak self] in
                     guard let self else { return }
