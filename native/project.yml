@@ -1,6 +1,5 @@
-# The real Stroll Patrol is an iMessage app: a Messages extension (the game) inside a one-screen containing app that
-# only says where to find it (target StrollPatrol, the one TestFlight and the App Store get). It used to be Apple's
-# Messages stub, but App Store Connect won't run a stub-only iMessage app on a Mac (docs/DECISIONS.md, 2026-12-16).
+# The real Stroll Patrol is an iMessage-only app: a Messages extension inside a stub containing app that has
+# no code and no home screen icon (target StrollPatrol, the one TestFlight and the App Store get).
 # Trail Playground (target TrailPlayground, its own scheme) is a separate test app with pretend friends for the
 # simulator scripts in scripts/sim/. It's never archived, so friends never see it.
 # Both show the game page from web/, copied into the bundle at build time (see Copy game page).
@@ -13,8 +12,8 @@ options:
   createIntermediateGroups: true
 settings:
   base:
-    MARKETING_VERSION: "0.9.0"
-    CURRENT_PROJECT_VERSION: "16"
+    MARKETING_VERSION: "0.9.1"
+    CURRENT_PROJECT_VERSION: "17"
     SWIFT_VERSION: "5.0"
     DEVELOPMENT_TEAM: KDH8H294B2
     CODE_SIGN_STYLE: Automatic
@@ -22,9 +21,10 @@ settings:
     ENABLE_USER_SCRIPT_SANDBOXING: NO
 targets:
   StrollPatrol:
-    type: application
+    type: application.messages
     platform: iOS
-    # The guide screen (MessagesApp/GuideApp.swift). No game page and no web view in it: the game is only in Messages.
+    # App Store Connect refuses the stub without its own app icon (CFBundleIconName), even though it never shows
+    # on the home screen.
     sources:
       - path: MessagesApp
         excludes: [Info.plist]

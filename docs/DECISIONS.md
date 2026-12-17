@@ -218,13 +218,21 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Checks:** `test/web.test.js` checks no `.chips` on either guess screen and that the example shows; `native/scripts/sim/month.py` types guesses into the box by its new placeholder.
 - **Version:** 0.8.9 build 15.
 
-## 2026-12-17 · 0.9.0 build 16 · prize cards for a guess that came true
+## 2026-12-17 · 0.9.0 build 16 · Messages-only again
+
+- **Problem:** Abs's iPhone wouldn't install build 12 or 14 from TestFlight: "it says an imessage versin of this app is already installed". Builds up to 11 ship the containing app as a Messages-only stub (`application.messages`); builds 12 and 14 made it a regular app (the guide app, for the Mac) with the same bundle id, and iOS won't put one kind over the other. Every friend on build 11 or older would hit the same thing.
+- **Decision:** Abs: "wait it sjould only be a messages only app" and "lets not worry about the mac if it breaks this" (2026-12-17). The 2026-12-16 Mac change is undone: the containing app is the Messages stub again (`LSApplicationLaunchProhibited`, no home screen icon, no guide screen), and `archive.sh` and the Native build workflow require the stub again. Stroll Patrol won't be offered in Messages on a Mac; App Store Connect only marked the guide-app build (12) as Mac-ready.
+- **Trail mic:** 0.8.8 sent friends to the guide app to allow the microphone. With no app to open, the extension asks itself again, and the stub now carries `NSMicrophoneUsageDescription`, which was the likely missing piece in builds 9 and 11. Still not seen on a real phone.
+- **Numbering:** 0.9.0 build 16, after PR #6 (the month's guess, 0.8.9 build 15). Build 15 still has the guide app, so iPhones on build 11 or older refuse it too; build 16 carries both changes.
+- **Daily Doodle and MapTap Chat:** no Mac change for them.
+
+## 2026-12-17 · 0.9.1 build 17 · prize cards for a guess that came true
 
 - **What:** on a reveal postcard (week 4, 8, ...), each unsealed guess has a "(name)'s guess came true" button for every friend but the one who guessed it. One friend saying so is enough, and "Take back came true" undoes it. Each guess that came true gets one prize card: the trail picks the card and the friend who gives it (never the winner) from the crew id, month and winner, so every phone shows the same card. The cards stay on every day's card through the next four weeks.
 - **Why:** Abs: "should we have some prize if the guess is right, like by week four, you select the people who got it right, and u give them a card that is random that says buys you dinner, does you a favor, or something, maybe find some references in online".
 - **References:** best-friend coupon books (fill-in-the-blank "bestie vouchers" books of 15 coupons) and family "favor games" where favors are drawn at random. Both keep the favors small and personal, which is where the card list comes from.
 - **Cards (`C.PRIZES`):** coffee, dinner, one favor the winner picks, plan the next hangout around the winner's week, a playlist, a call this week with no rescheduling, cook next time, mail a snack, the winner picks the next movie, the winner wins one argument. Dinner is the only bigger one, kept because Abs named it.
 - **Watch-outs:** nobody vouches for their own guess; the giver is drawn by the trail, not by the friend who vouched, so vouching never costs the voucher; no money changes hands in the app and nothing is sent to anyone outside the chat. Marking happens on the reveal postcard only, like the reveal itself.
-- **State:** each voucher's own entry gets `y: { [month]: [winner pids] }`, so the per-player merge keeps it, and build 15 phones carry it along untouched. The link keeps `y` through the month after its reveal; a test checks the worst case still fits one bubble.
+- **State:** each voucher's own entry gets `y: { [month]: [winner pids] }`, so the per-player merge keeps it, and build 16 phones carry it along untouched. The link keeps `y` through the month after its reveal; a test checks the worst case still fits one bubble.
 - **Checks:** `test/core.test.js` (own guess refused, same card on every phone and after a merge, take back, trimming, every card names both friends), `test/web.test.js` (Sam vouches for Lee on week 4, the bubble, Lee's phone shows the same card, the card on week 6), `native/scripts/sim/month.py` (Juno vouches for Abs on the week 4 postcard).
-- **Version:** 0.9.0 build 16 for now; recheck the next free build number before upload.
+- **Version:** 0.9.1 build 17, on top of build 16 (Messages-only), so it keeps the Messages stub.

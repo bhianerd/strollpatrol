@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Trail Playground: a test app for the simulator scripts (scripts/sim/). The same game page as in Messages,
 /// with pretend friends, so a whole week can be played alone. It's a separate target and scheme that is never
-/// archived: friends get only the iMessage app, whose containing app is a one-screen guide to Messages.
+/// archived: friends get only the iMessage app, whose containing app is Apple's Messages stub.
 @main
 struct StrollPatrolApp: App {
     var body: some Scene {

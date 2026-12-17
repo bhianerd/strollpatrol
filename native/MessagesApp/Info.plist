@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- The app friends install. Its own screen only says the game is in Messages (GuideApp.swift); the game is the
-     Messages extension inside it. A real app, not Apple's Messages stub, so it can also run on a Mac. -->
+<!-- The app friends install: an iMessage-only app. No code of its own (Xcode puts Apple's Messages stub in it),
+     no home screen icon. The game is the Messages extension inside it. -->
 <plist version="1.0">
 <dict>
 	<key>CFBundleDevelopmentRegion</key>
@@ -18,37 +18,19 @@
 	<string>$(PRODUCT_NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
-	<key>CFBundleURLTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleURLName</key>
-			<string>com.abhikamboji.strollpatrol</string>
-			<key>CFBundleURLSchemes</key>
-			<array>
-				<string>strollpatrol</string>
-			</array>
-		</dict>
-	</array>
 	<key>CFBundleShortVersionString</key>
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<!-- The trail mic: the Messages extension sends friends here (strollpatrol://mic) to turn the microphone on,
-	     because asking from inside Messages closed the sheet on a real iPhone (CHANGELOG 0.8.8). -->
+	<key>LSApplicationLaunchProhibited</key>
+	<true/>
+	<!-- The trail mic: iOS looks for the microphone reason in the containing app too, and with none it closed the
+	     Messages sheet instead of asking (CHANGELOG 0.8.8). The extension asks; this stub only carries the reason. -->
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Stroll Patrol records short voice stamps that your crew hears on Sunday's postcard.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
-	<key>UILaunchScreen</key>
-	<dict>
-		<key>UIColorName</key>
-		<string>LaunchCream</string>
-	</dict>
-	<key>UISupportedInterfaceOrientations</key>
-	<array>
-		<string>UIInterfaceOrientationPortrait</string>
-	</array>
 </dict>
 </plist>
