@@ -6,6 +6,7 @@
 // { v: 1, c: crewId, k: kickoff date, h: host player id,
 //   p: { [pid]: { s: seq, c: cat 1-8, n: name, th: month 1's sealed guess | "", g: { [month 2+]: sealed guess },
 //                 y: { [month]: [pids whose guess this player says came true] },
+//                 k: binder card counts (base 36, card 1 first), kw: last week pulled into k, km: last month,
 //                 w: { [week]: answers } } } }
 // answers: { t: trail word, b: bounty word, f: fork vote 0|1, u: uphill line, q: campfire question 0-2,
 //            a: campfire answer, ok: 1 if the writer OK'd it for the postcard,
@@ -148,18 +149,72 @@
   const vouchers = (st, month, winner) => crew(st).filter((pid) => ((st.p[pid].y || {})[month] || []).includes(winner));
   // The month's prize cards: one per guess that came true. The trail draws the card and the friend who
   // gives it from the crew id, month and winner, so every phone shows the same card.
+  // ---------- the trail deck: pulls, prizes and each friend's binder ----------
+  // Every card is drawn from the crew id, the week or month and the winner, so every phone agrees.
+  const deck = (r) => C.CARDS.filter((c) => c.r === r);
+  const cardNo = (n) => C.CARDS[n - 1];
+  const giverOf = (st, w, h) => { const others = crew(st).filter((x) => x !== w); return others[h % others.length]; };
+  const drawn = (st, w, giver, card, extra) => ({ pid: w, name: nameOf(st, w), giver, card: card.n, rarity: card.r, mode: card.m,
+    icon: card.i, title: card.t, text: card.x(nameOf(st, giver), nameOf(st, w)), ...extra });
+
+  // Who stamped a week (did anything on the trail that week): the same "Stamped by" as the postcard.
+  const stampedIn = (st, week) => answers(st, week).filter((x) => ["t", "b", "f", "a"].some((k) => x[k] != null && x[k] !== "") || (x.v && Object.keys(x.v).length)).map((x) => x.pid);
+
+  // The weekly pull, shown on the week's Sunday postcard: one common card for everyone who stamped that week.
+  // Free, one each; a crew of one has nobody to give it, so no pulls.
+  function pulls(st, week) {
+    if (crew(st).length < 2) return [];
+    const commons = deck("c");
+    return stampedIn(st, week).map((w) => {
+      const h = hash(`${st.c}.pull.${week}.${w}`);
+      return drawn(st, w, giverOf(st, w, h), commons[(h >>> 8) % commons.length], { week });
+    });
+  }
+
+  // The month's draw: a guess the crew says came true wins one rare or legendary card (C.ODDS).
   function prizes(st, month) {
     const out = [];
     crew(st).forEach((w) => {
       const by = vouchers(st, month, w).filter((x) => x !== w);
       if (!by.length) return;
-      const others = crew(st).filter((x) => x !== w);
       const h = hash(`${st.c}.prize.${month}.${w}`);
-      const giver = others[h % others.length];
-      const card = C.PRIZES[(h >>> 8) % C.PRIZES.length];
-      out.push({ pid: w, name: nameOf(st, w), giver, by, text: card(nameOf(st, giver), nameOf(st, w)) });
+      const pool = deck((h >>> 4) % 100 < C.ODDS.legendary ? "l" : "r");
+      out.push(drawn(st, w, giverOf(st, w, h), pool[(h >>> 12) % pool.length], { by, month }));
     });
     return out;
+  }
+
+  // Each friend's binder: `k` in their own entry holds how many of each card they've won (one base-36
+  // digit per card, card 1 first, trailing zeros dropped), `kw` the last week whose pull is in it and
+  // `km` the last month whose prize is. A pull or prize goes in once its week or month is over, the next
+  // time that friend sends anything; until then the binder counts it as on its way.
+  const readK = (k) => { const out = new Array(C.CARDS.length).fill(0); String(k || "").split("").forEach((ch, i) => { if (i < out.length) out[i] = parseInt(ch, 36) || 0; }); return out; };
+  const writeK = (n) => n.map((x) => Math.min(35, x).toString(36)).join("").replace(/0+$/, "");
+  function won(st, pid, fromWeek, toWeek, fromMonth, toMonth) {
+    const got = [];
+    for (let w = fromWeek; w <= toWeek; w++) pulls(st, w).filter((x) => x.pid === pid).forEach((x) => got.push(x));
+    for (let m = fromMonth; m <= toMonth; m++) prizes(st, m).filter((x) => x.pid === pid).forEach((x) => got.push(x));
+    return got;
+  }
+  // upto: the last week whose pull is out (this week on its Sunday, otherwise last week).
+  function binder(st, pid, upto) {
+    const e = st.p[pid] || {};
+    const n = readK(e.k);
+    won(st, pid, (e.kw || 0) + 1, upto, (e.km || 0) + 1, Math.floor(upto / 4)).forEach((x) => { n[x.card - 1] += 1; });
+    return n;
+  }
+  // Put the pulls and prizes of weeks up to `done` (finished weeks) into pid's own binder.
+  function claim(st, pid, done) {
+    const e = st.p[pid];
+    if (!e || done < 1) return st;
+    const kw = e.kw || 0, km = e.km || 0, dm = Math.floor(done / 4);
+    if (done <= kw && dm <= km) return st;
+    const got = won(st, pid, kw + 1, done, km + 1, dm);
+    return edit(st, pid, (me) => {
+      const n = readK(me.k); got.forEach((x) => { n[x.card - 1] += 1; });
+      const k = writeK(n); if (k) me.k = k; else delete me.k;
+      me.kw = Math.max(kw, done); me.km = Math.max(km, dm);
+    });
   }
 
   // Voice stamps: one per player per day (a new one that day replaces it), any day of the week.
@@ -259,7 +314,7 @@
 
   const api = {
     MAX_CREW, beatOn, isRevealWeek, monthOf, revealWeekOf, guessWindow, guessOf, firstSunday, addDays, daysBetween, weekday, forkPlaces, placeOrder,
-    newCrew, join, seal, cameTrue, vouchers, prizes, trailWord, bounty, vote, uphill, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
+    newCrew, join, seal, cameTrue, vouchers, prizes, pulls, binder, claim, cardNo, stampedIn, trailWord, bounty, vote, uphill, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
     pids, crew, nameOf, who, sealed, freeCats, answers, forkResult, postcard, merge, trim, hash, me,
   };
   root.SP_GAME = api;

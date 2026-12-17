@@ -8,7 +8,7 @@ buttons, checks each screen in code, records a video and saves checkpoint screen
   python3 native/scripts/sim/month.py --udid <sim> --start 2026-12-18 --out ~/sp-run
 Writes <out>/run.mp4, <out>/shots/*.png, <out>/log.jsonl (one line per step) and <out>/issues.txt.
 """
-import argparse, datetime as dt, json, os, signal, subprocess, sys, time
+import argparse, base64, datetime as dt, json, os, signal, subprocess, sys, time
 
 APP = "com.abhikamboji.strollpatrol.playground"  # the TrailPlayground scheme's test app
 
@@ -104,6 +104,17 @@ def has(t): return f'if (!document.getElementById("app").innerText.includes({jso
 
 
 
+def print_deck_shots(shots):
+    # The run's artifacts aren't reachable from where the reviewer works, so the card and binder
+    # screenshots also go in the log: small JPEGs, base64, in lines of "SPSHOT name: ...".
+    for name in sorted(f for f in os.listdir(shots) if f.startswith("deck-")):
+        jpg = os.path.join(shots, name[:-4] + ".jpg")
+        subprocess.run(["sips", "-Z", "900", "-s", "format", "jpeg", "-s", "formatOptions", "55", os.path.join(shots, name), "--out", jpg], capture_output=True)
+        if not os.path.exists(jpg): continue
+        data = base64.b64encode(open(jpg, "rb").read()).decode()
+        for i in range(0, len(data), 4000): print(f"SPSHOT {name[:-4]}: {data[i:i + 4000]}")
+
+
 def main():
     a = argparse.ArgumentParser()
     a.add_argument("--udid", required=True); a.add_argument("--start", default="2026-12-18")
@@ -128,6 +139,7 @@ def main():
     finally:
         video.send_signal(signal.SIGINT); video.wait(timeout=30)
         with open(os.path.join(out, "issues.txt"), "w") as f: f.write("\n".join(sim.issues) + "\n")
+        print_deck_shots(os.path.join(out, "shots"))
         print(f"\n{len(sim.issues)} issue(s). Output in {out}")
 
 
@@ -208,6 +220,19 @@ def play(sim, start, days):
             if week % 4 == 0: body = tap("Suggest a call in the chat") + body
             sim.step(d.isoformat(), "You", "send postcard", body)
             sim.step(d.isoformat(), "Friend 3", "view postcard", seat("Friend 3"))
+            if week == 1:
+                # The weekly pull: all three stamped, so three common cards are dealt on the postcard.
+                sim.step(d.isoformat(), "Friend 3", "weekly pulls", 'const n = document.querySelectorAll("#app .deal-row .pcard.r-c").length; if (n !== 3) throw new Error(n + " pulls");'
+                         + 'document.querySelector("#app .deal-row").scrollIntoView({ block: "center" }); await sleep(2400);')
+                sim.shot("deck-1-weekly-pulls")
+                # Juno's binder: 50 slots, one card in color.
+                sim.step(d.isoformat(), "Friend 3", "binder", 'document.querySelector("#app .binderbtn").click(); await sleep(500);' + has("1 of 50 cards")
+                         + 'if (document.querySelectorAll("#app .binder .slot").length !== 50) throw new Error("not 50 slots");'
+                         + 'if (document.querySelectorAll("#app .binder .slot.have").length !== 1) throw new Error("not one card");')
+                sim.shot("deck-2-binder")
+                sim.step(d.isoformat(), "Friend 3", "binder card", 'document.querySelector("#app .binder .slot.have").click(); await sleep(600);' + has("You've won this once."))
+                sim.shot("deck-3-binder-card")
+                sim.step(d.isoformat(), "Friend 3", "back from binder", tap("← Back to today") + has("This week's pulls"))
             if week == 4:
                 # The reveal shows the late guess too, and month 2's guess opens the same day.
                 sim.step(d.isoformat(), "Friend 3", "reveal has late guess", has("Mo: Mo finally learns to bake") + has("Juno: Someone adopts a real cat"))
@@ -215,7 +240,15 @@ def play(sim, start, days):
                 sim.step(d.isoformat(), "Friend 3", "guess came true", tap("Abs's guess came true") + has("Came true, says Juno") + PRIZE
                          + 'if (all("button").some((b) => b.textContent === "Juno\'s guess came true")) throw new Error("Juno can vouch for their own guess");')
                 sim.shot(f"{tag}-friend3-prize")
+                sim.step(d.isoformat(), "Friend 3", "prize card dealt", 'document.querySelector("#app .prize").scrollIntoView({ block: "center" }); await sleep(2400);')
+                sim.shot("deck-4-prize-card")
                 sim.step(d.isoformat(), "You", "sees prize card", seat("You") + has("Came true, says Juno") + PRIZE)
+                # Abs's binder after four weeks of pulls and a prize: more cards, each in its tier's color.
+                sim.step(d.isoformat(), "You", "binder at week 4", 'document.querySelector("#app .binderbtn").click(); await sleep(500);'
+                         + 'const k = document.querySelectorAll("#app .binder .slot.have").length; if (k < 3) throw new Error(k + " cards");'
+                         + 'if (!document.querySelector("#app .binder .slot.have.r-r, #app .binder .slot.have.r-l")) throw new Error("no prize in the binder");')
+                sim.shot("deck-5-binder-week4")
+                sim.step(d.isoformat(), "You", "back from binder", tap("← Back to today"))
                 sim.step(d.isoformat(), "Friend 3", "back to Juno", seat("Friend 3"))
                 sim.step(d.isoformat(), "Friend 3", "seal month 2 guess", tap("Seal a guess for weeks 5 to 8")
                          + typ("Type any guess you like", "We all meet up in person") + tap("Seal it")

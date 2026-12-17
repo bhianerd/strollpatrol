@@ -4,10 +4,11 @@
 
 What to Test:
 
-- Prize cards for the month's guess. On the week 4 postcard, under each friend's unsealed guess, tap "(name)'s guess came true" if it happened. You can't do it for your own guess, and "Take back came true" undoes it.
-- A guess that came true gets a prize card the trail draws, like "Kit buys Sam a coffee" or "Kit owes Sam one favor, and Sam picks it". Everyone's phone shows the same card, and a small "guess came true" bubble goes to the chat.
-- The prize cards stay on every day's card through the next four weeks, so nobody forgets who owes what.
-- Your own month guess stays on every day's card after you seal it ("Your sealed guess"), so you don't forget what it was. Only you see it there; friends still see it at the reveal.
+- The trail deck: 50 collectible cards, each a small thing one friend does for another, tagged Remote or In person.
+- Weekly pull: on each Sunday postcard, everyone who did something that week gets one common card. It's dealt face down, shakes and flips over.
+- Prize cards: on the week 4 postcard, tap "(name)'s guess came true" under a friend's guess (never your own; "Take back came true" undoes it). They win a rare or legendary card, the same on everyone's phone, and a bubble goes to the chat.
+- Your binder: tap "Your binder" under any day's card to see your 50 slots, with cards you've won in color and the rest as "?". Tap a card to see it big.
+- Your own month guess now stays on every day's card after you seal it, so you don't forget it. Only you see it there.
 - Everything else plays as in build 16.
 
 ## 0.9.0 (build 16)

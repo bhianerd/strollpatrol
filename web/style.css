@@ -85,6 +85,47 @@ body.compact #app{padding-top:10px}
 #pg .log{width:100%;font-size:12px;opacity:.85}
 .guess{padding:6px 0}.guess p{margin:2px 0}.guess .ghost.small{width:auto;padding:4px 0;font-size:13px;text-align:left}
 .vouched{font-size:12px;color:var(--forest)}
-.prize{background:#fffaf0;border:2px dashed #c9a86a;border-radius:12px;padding:8px 10px;margin:6px 0}.prize b{font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#8a5a1c}.prize p{margin:2px 0;font-weight:600}
 .card.prizes p{margin:4px 0}
 .card.yourguess p{margin:4px 0}
+
+/* The trail deck: chunky sticker cards, one color per rarity. A first draw is dealt face down, shakes,
+   glows in its rarity color and flips; after that the card just leans a little. */
+:root{--bark:#3b2a1e;--r-c:#5f8f5a;--r-r:#3f7fb8;--r-l:#d9a21b}
+.r-c{--rc:var(--r-c)}.r-r{--rc:var(--r-r)}.r-l{--rc:var(--r-l)}
+.deal-row{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:10px 0 4px}
+.pcard{width:150px;perspective:700px;transform:rotate(var(--tilt,0deg));margin:4px auto}
+.pcard .in{position:relative;transform-style:preserve-3d}
+.pcard .face,.pcard .back{border:3px solid var(--bark);border-radius:16px;box-shadow:0 0 0 3px #fff,0 5px 0 3px var(--bark);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.pcard .face{background:#fffaf0;padding:8px 9px 10px;text-align:center;min-height:200px;border-top:12px solid var(--rc)}
+.pcard .back{position:absolute;inset:0;transform:rotateY(180deg);background:repeating-linear-gradient(45deg,var(--forest) 0 10px,var(--forest2) 10px 20px)}
+.pcard .back::after{content:"?";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:54px;font-weight:800;color:var(--cream);text-shadow:0 3px 0 var(--bark)}
+.pcard .top{display:flex;justify-content:space-between;font-size:11px;font-weight:800;color:var(--rc);text-transform:uppercase;letter-spacing:.04em}
+.pcard .icon{font-size:46px;line-height:1.2;margin:4px 0 2px}
+.pcard .title{font-weight:800;font-size:16px;color:var(--bark)}
+.pcard .mode{display:inline-block;margin:5px 0 4px;font-size:10px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--rc);color:#fff;text-transform:uppercase;letter-spacing:.04em}
+.pcard .line{font-size:12.5px;line-height:1.3;margin:4px 0 0;color:var(--ink)}
+.pcard .who{text-align:center;font-size:12px;font-weight:600;color:var(--muted);margin-top:10px}
+.pcard.r-l .face{background:linear-gradient(160deg,#fff7dc,#fffaf0 55%)}
+.pcard:not(.deal) .in{animation:sp-bob 4s ease-in-out infinite}
+.pcard.deal .in{animation:sp-deal 1.6s cubic-bezier(.3,.7,.3,1) both,sp-bob 4s ease-in-out 1.6s infinite}
+.pcard.deal .back{animation:sp-glow 1.6s ease-out both}
+@keyframes sp-deal{0%{transform:translateY(-40px) rotateY(180deg);opacity:0}15%{transform:translateY(0) rotateY(180deg);opacity:1}
+  25%{transform:rotateY(180deg) rotate(-5deg)}35%{transform:rotateY(180deg) rotate(5deg)}45%{transform:rotateY(180deg) rotate(-4deg)}55%{transform:rotateY(180deg) rotate(0)}
+  100%{transform:rotateY(0)}}
+@keyframes sp-glow{0%,15%{box-shadow:0 0 0 3px #fff,0 5px 0 3px var(--bark)}55%{box-shadow:0 0 0 3px #fff,0 0 26px 10px var(--rc)}100%{box-shadow:0 0 0 3px #fff,0 5px 0 3px var(--bark)}}
+@keyframes sp-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@media (prefers-reduced-motion:reduce){.pcard .in,.pcard.deal .in,.pcard.deal .back{animation:none}}
+.prize{margin:10px 0 6px}
+.rar{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;color:var(--rc)}
+.binderbtn{margin-top:10px}
+.binder .slots{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:12px 0}
+.binder .slot{display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:3/4;border-radius:10px;padding:3px;font:inherit;position:relative;min-width:0}
+.binder .slot.have{background:#fffaf0;border:2.5px solid var(--bark);border-top:7px solid var(--rc);box-shadow:0 3px 0 var(--bark)}
+.binder .slot.empty{border:2px dashed var(--rc);background:rgba(0,0,0,.03);opacity:.75}
+.binder .slot .no{position:absolute;top:2px;left:5px;font-size:9px;font-weight:800;color:var(--muted)}
+.binder .slot .ic{font-size:24px;line-height:1.2}
+.binder .slot.empty .ic{font-weight:800;color:var(--rc)}
+.binder .slot .nm{font-size:9px;font-weight:700;line-height:1.1;text-align:center;color:var(--bark);overflow:hidden;max-height:2.2em}
+.binder .slot.empty .nm{color:var(--rc);text-transform:uppercase}
+.binder .slot .x{position:absolute;bottom:-6px;right:-5px;background:var(--sunset);color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:1px 5px;border:2px solid #fff}
+.binder .pick{margin:6px 0 10px}

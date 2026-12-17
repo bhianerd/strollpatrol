@@ -72,7 +72,7 @@
 
   // ---------- state ----------
   const S = { st: null, me: null, today: null, mode: "expanded", playground: false, draft: {}, sent: null,
-    mic: { state: "idle" }, playing: null, queue: [], askTester: false, testerName: "" };
+    mic: { state: "idle" }, playing: null, queue: [], askTester: false, testerName: "", binder: false, dealt: {} };
   const beatNow = () => G.beatOn(S.st.k, S.today);
   const mine = () => (S.st && S.st.p[S.me]) || null;
   const inCrew = () => { const e = mine(); return !!(e && e.c); };
@@ -102,7 +102,7 @@
 
   async function load(opts) {
     S.me = opts.me; S.today = opts.today; S.mode = opts.mode || "expanded"; S.playground = !!opts.playground;
-    S.draft = {}; S.sent = null;
+    S.draft = {}; S.sent = null; S.binder = false;
     if (S.mic.state === "recording" || S.playing) voicePost({ type: "stop" });
     S.mic = { state: "idle" }; S.playing = null; S.queue = [];
     const fromBubble = await K.decode(opts.token);
@@ -115,6 +115,7 @@
 
   async function send(next, beat, extra) {
     const week = G.beatOn(next.k, S.today).week;
+    next = G.claim(next, S.me, week - 1); // finished weeks' pulls and prizes go into your own binder
     S.st = next;
     const full = await K.encode(next);
     let token;
@@ -140,7 +141,7 @@
     } else if (beat === "campfire") { const d = ids("a"); caption = "Campfire"; sub = `${joinNames(namesOf(st, d))} sat by the fire`; }
     let cats;
     if (beat === "postcard") { const pc = G.postcard(st, week); image = pc.place.art; caption = `Postcard from ${pc.place.name}`; sub = `Week ${week}`; cats = crewCats(st); }
-    if (beat === "cametrue") { const pz = G.prizes(st, G.monthOf(week)).find((x) => extra && x.pid === extra.winner); caption = pz ? `${pz.name}'s guess came true` : "A guess came true"; sub = pz ? `Prize card: ${pz.text}` : "On this week's postcard"; image = "capy-plain.png"; }
+    if (beat === "cametrue") { const pz = G.prizes(st, G.monthOf(week)).find((x) => extra && x.pid === extra.winner); caption = pz ? `${pz.name}'s guess came true` : "A guess came true"; sub = pz ? `${C.RARITY[pz.rarity]} card: ${pz.text}` : "On this week's postcard"; image = "capy-plain.png"; }
     if (beat === "seal") { caption = "A guess got sealed"; sub = `Sealed until week ${G.guessWindow(st.k, S.today).reveal}`; image = "capy-plain.png"; }
     if (extra && extra.caption) caption = extra.caption;
     const b = { key, image, caption, sub, summary: caption };
@@ -166,6 +167,7 @@
   const MIC_ON = ["trailhead", "trail", "bounty", "fork", "campfire", "postcard"];
   function screen() {
     if (S.askTester) return testerCard();
+    if (S.binder && inCrew()) return binderView();
     const v = view(); const el = SCREENS[v]();
     if (catching()) {
       el.prepend(h("button", { class: "ghost back", onclick: () => { S.draft = {}; S.sent = null; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"));
@@ -174,6 +176,7 @@
     const cu = catchUp(); if (cu) el.insertBefore(cu, el.querySelector(":scope > .sendbar"));
     if (MIC_ON.includes(v)) { const g = sealLater(); if (g) el.insertBefore(g, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const pz = prizeNote(); if (pz) el.insertBefore(pz, el.querySelector(":scope > .sendbar")); }
+    if (MIC_ON.includes(v)) { const b = binderButton(); if (b) el.insertBefore(b, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const m = trailMic(v); if (m) el.insertBefore(m, el.querySelector(":scope > .sendbar")); } // Send stays last
     return el;
   }
@@ -401,6 +404,10 @@
     rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week at " + p.name), h("p", {}, r.votes[0] + r.votes[1] ? `Picked on Friday by ${joinNames(namesOf(S.st, r.faces[r.win]))}${r.tie ? ", after a coin toss" : ""}.` : "The trail picked this one.")));
     if (pc.words.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Thursday words"), h("p", {}, pc.words.map((w) => `${G.nameOf(S.st, w.pid)}: ${w.word}`).join(" · "))));
     pc.lines.forEach((l) => rows.push(h("div", { class: "pbrow" }, h("b", {}, l.name), h("p", { class: "fine", style: "text-align:left" }, l.q), h("p", { class: "quote" }, l.text))));
+    const pl = G.pulls(S.st, week);
+    if (pl.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week's pulls"),
+      h("p", { class: "fine", style: "text-align:left" }, "Everyone who stamped this week pulls one common card."),
+      h("div", { class: "deal-row" }, pl.map((x) => pcard(x, { key: `pull.${week}.${x.pid}`, who: `For ${x.name}` })))));
     if (pc.reveal) rows.push(revealRow(pc, week));
     if (pc.voices.length) rows.push(voiceRow(pc.voices));
     if (pc.stamped.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Stamped by"), faces(pc.stamped)));
@@ -430,13 +437,13 @@
       return h("div", { class: "guess" + (prize ? " came" : "") },
         h("p", {}, `${g.name}: ${g.guess}`),
         prize ? h("p", { class: "vouched" }, `Came true, says ${joinNames(namesOf(S.st, by))}`) : null,
-        prize ? h("div", { class: "prize" }, h("b", {}, "Prize card"), h("p", {}, prize.text)) : null,
+        prize ? h("div", { class: "prize" }, pcard(prize, { key: `prize.${m}.${prize.pid}`, who: `For ${prize.name}` })) : null,
         g.pid === S.me ? null
           : mine ? h("button", { class: "ghost small", onclick: () => vouch(g.pid, false) }, "Take back came true")
           : h("button", { class: "ghost small", onclick: () => vouch(g.pid, true) }, `${g.name}'s guess came true`));
     };
     return h("div", { class: "pbrow" }, h("b", {}, "Trailhead guesses, unsealed"),
-      pc.reveal.length ? [h("p", { class: "fine", style: "text-align:left" }, "Did one come true? Tap it, and the trail draws them a prize card."), ...pc.reveal.map(guess)]
+      pc.reveal.length ? [h("p", { class: "fine", style: "text-align:left" }, `Did one come true? Tap it, and the trail draws them a prize card: rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%.`), ...pc.reveal.map(guess)]
         : h("p", {}, "Nobody sealed a guess this time."));
   }
 
@@ -448,7 +455,56 @@
     if (last < 1) return null;
     const won = G.prizes(S.st, last);
     if (!won.length) return null;
-    return h("div", { class: "card prizes" }, h("b", {}, `Prize cards from weeks ${last * 4 - 3} to ${last * 4}`), won.map((x) => h("p", {}, x.text)));
+    return h("div", { class: "card prizes" }, h("b", {}, `Prize cards from weeks ${last * 4 - 3} to ${last * 4}`),
+      won.map((x) => h("p", {}, h("span", { class: "rar r-" + x.rarity }, `${x.icon} ${C.RARITY[x.rarity]}`), " ", x.text)));
+  }
+
+  // ---------- the trail deck ----------
+  // One card: a chunky sticker-style card in its rarity's color. The first time a draw shows on this
+  // phone it's dealt face down, shakes and glows in its rarity color, then flips; after that it just sits.
+  const tilt = (n) => ((n * 37) % 7) - 3; // a small, steady lean per card, -3 to 3 degrees
+  function pcard(x, o = {}) {
+    const c = G.cardNo(x.card);
+    const fresh = o.key && !S.dealt[o.key]; if (o.key) S.dealt[o.key] = true;
+    return h("div", { class: `pcard r-${c.r}${fresh ? " deal" : ""}`, style: `--tilt:${tilt(c.n)}deg` },
+      h("div", { class: "in" },
+        h("div", { class: "face" },
+          h("div", { class: "top" }, h("span", {}, "#" + c.n), h("span", {}, C.RARITY[c.r])),
+          h("div", { class: "icon" }, c.i),
+          h("div", { class: "title" }, c.t),
+          h("div", { class: "mode" }, c.m === "remote" ? "Remote" : "In person"),
+          x.text ? h("p", { class: "line" }, x.text) : null),
+        h("div", { class: "back", "aria-hidden": "true" })),
+      o.who ? h("div", { class: "who" }, o.who) : null);
+  }
+
+  // Which week's pull is the newest one out: this week's on its Sunday, otherwise last week's.
+  const pulledUpTo = () => { const { week, beat } = beatNow(); return beat === "postcard" ? week : week - 1; };
+  const binderCounts = () => G.binder(S.st, S.me, pulledUpTo());
+  function binderButton() {
+    if (!inCrew()) return null;
+    const got = binderCounts().filter((x) => x > 0).length;
+    return h("button", { class: "ghost binderbtn", onclick: () => { S.binder = true; S.draft = {}; render(); root.scrollTo && root.scrollTo(0, 0); } },
+      `📒 Your binder · ${got}/${C.CARDS.length}`);
+  }
+  // The binder: 50 numbered slots. Cards you've won in color (a repeat shows x2), the rest as a "?" in
+  // their rarity's color. Tap a card to see it big.
+  function binderView() {
+    const n = binderCounts(); const got = n.filter((x) => x > 0).length;
+    const tier = (r) => { const all = C.CARDS.filter((c) => c.r === r); return `${C.RARITY[r]} ${all.filter((c) => n[c.n - 1]).length}/${all.length}`; };
+    const pick = S.draft.card && n[S.draft.card - 1] ? G.cardNo(S.draft.card) : null;
+    return h("section", { class: "binder" },
+      h("button", { class: "ghost back", onclick: () => { S.binder = false; S.draft = {}; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"),
+      h("h2", {}, "Your binder"),
+      h("p", { class: "sub" }, `${got} of ${C.CARDS.length} cards · ${["c", "r", "l"].map(tier).join(" · ")}`),
+      pick ? h("div", { class: "pick" }, pcard({ card: pick.n }), h("p", { class: "fine" }, n[pick.n - 1] > 1 ? `You've won this ${n[pick.n - 1]} times.` : "You've won this once.")) : null,
+      h("div", { class: "slots" }, C.CARDS.map((c) => {
+        const k = n[c.n - 1];
+        return k ? h("button", { class: `slot have r-${c.r}`, onclick: () => { S.draft.card = c.n; render(); } },
+          h("span", { class: "no" }, "#" + c.n), h("span", { class: "ic" }, c.i), h("span", { class: "nm" }, c.t), k > 1 ? h("span", { class: "x" }, "x" + k) : null)
+          : h("div", { class: `slot empty r-${c.r}` }, h("span", { class: "no" }, "#" + c.n), h("span", { class: "ic" }, "?"), h("span", { class: "nm" }, C.RARITY[c.r]));
+      })),
+      h("p", { class: "fine" }, `Sunday postcards: one common card for everyone who stamped that week. A guess that came true: rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%.`));
   }
 
   // ---------- voice stamps ----------

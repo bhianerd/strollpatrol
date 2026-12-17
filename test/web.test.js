@@ -151,6 +151,24 @@ test("a crew of three plays a whole week, then the week-4 reveal", async () => {
   assert.deepEqual(pcSend.cats.map((c) => "art/" + c).sort(), shown.slice().sort());
   assert.ok(sends.slice(0, -1).every((s) => !s.bubble.cats), "only the postcard bubble carries cats");
 
+  // The weekly pull: everyone who stamped this week gets one common card, dealt on the postcard.
+  assert.match(text(t.d), /This week's pulls/);
+  const pulled = [...t.d.querySelectorAll(".deal-row .pcard")];
+  assert.equal(pulled.length, 3);
+  pulled.forEach((c) => { assert.ok(c.classList.contains("r-c")); assert.ok(c.querySelector(".mode").textContent); });
+  const kitsCard = pulled.find((c) => c.querySelector(".who").textContent === "For Kit").querySelector(".title").textContent;
+  // The binder (Kit is looking): 50 slots, Kit's pull in color, the rest a "?" with its rarity.
+  await click(t.d, "📒 Your binder · 1/50");
+  assert.match(text(t.d), /Your binder/);
+  assert.match(text(t.d), /1 of 50 cards · Common 1\/30 · Rare 0\/14 · Legendary 0\/6/);
+  assert.equal(t.d.querySelectorAll(".binder .slot").length, 50);
+  assert.equal(t.d.querySelectorAll(".binder .slot.have").length, 1);
+  assert.equal(t.d.querySelector(".binder .slot.have .nm").textContent, kitsCard);
+  t.d.querySelector(".binder .slot.have").click(); await tick();
+  assert.match(text(t.d), /You've won this once\./);
+  await click(t.d, "← Back to today");
+  assert.match(text(t.d), new RegExp(`Postcard from ${a}`));
+
   // Week 4 Sunday: guesses unsealed
   await nextDay(t, 21);
   assert.match(text(t.d), /Week 4 · reveal/);
@@ -329,7 +347,8 @@ test("the month's guess stays open: a late joiner, a Saturday-only friend, and a
   assert.match(text(t.d), /Came true, says Sam/);
   const said = sends[sends.length - 1].bubble;
   assert.equal(said.caption, "Lee's guess came true");
-  assert.equal(said.sub, "Prize card: " + card);
+  assert.match(said.sub, /^(Rare|Legendary) card: /);
+  assert.equal(said.sub.replace(/^(Rare|Legendary) card: /, ""), card);
   await seat(t, 1);
   assert.equal(t.d.querySelector(".prize p").textContent, card, "Lee's phone shows the same card");
   assert.doesNotMatch(text(t.d), /Lee's guess came true/, "Lee can't vouch for their own guess");
