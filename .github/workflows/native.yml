@@ -44,4 +44,9 @@ jobs:
           test -f "$APP/PlugIns/StrollPatrolMessages.appex/Web/art/postcard-maple-hollow.png"
           test -f "$APP/PlugIns/StrollPatrolMessages.appex/Web/core/game.js"
           test -f "$PLAY/Web/index.html" && test -f "$PLAY/Web/core/game.js" && test -f "$PLAY/Web/art/cat8-8.png"
+          # The trail mic: both the app and the extension say why they want the microphone, and the app
+          # opens at strollpatrol://mic, where the extension sends friends to turn the mic on (0.8.8).
+          /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$APP/PlugIns/StrollPatrolMessages.appex/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$APP/Info.plist" | grep -qx strollpatrol
           echo "Shipped app: guide app + extension. Trail Playground is its own test app."

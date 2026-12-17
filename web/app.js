@@ -444,11 +444,16 @@
       kids.push(h("button", { class: "recbig done", onclick: () => (playing ? stopPlaying() : play([mineToday])) }, playing ? "■ Playing your stamp" : `▶ Your stamp · ${clock(mineToday.secs)} · ${DAYNAMES[mineToday.weekday]}`),
         S.mic.state === "saved" ? h("div", { class: "done" }, "Saved for Sunday. Nobody hears it until the postcard.") : null,
         h("button", { class: "ghost", onclick: () => { S.mic = { state: "redo" }; render(); } }, "Record a new one for today"));
+    } else if (m.note === "askapp") {
+      // First time in Messages: the mic is turned on in the Stroll Patrol app (VoiceStamps.record says why).
+      kids.push(h("button", { class: "recbig", onclick: () => { S.mic = { state: "idle" }; voicePost({ type: "openapp" }); render(); } }, "Open Stroll Patrol"),
+        h("button", { class: "ghost", onclick: () => { S.mic = { state: "idle" }; render(); } }, "Not now"));
     } else {
       kids.push(h("button", { class: "recbig", disabled: m.state === "starting", onclick: () => startRecording() }, "🎙 Record a voice stamp"),
         h("p", { class: "fine" }, `Up to ${G.VOICE_MAX} seconds. One a day, if you feel like it.`));
     }
-    const note = { denied: "Stroll Patrol can't use the microphone. You can turn it on in Settings, under Privacy & Security, then Microphone.",
+    const note = { askapp: "To record, turn on the trail mic once in the Stroll Patrol app. Then come back here and tap Record.",
+      denied: "Stroll Patrol can't use the microphone. You can turn it on in Settings, under Privacy & Security, then Microphone.",
       short: "That was too short to keep. Try holding on for a second or two.",
       noicloud: "Voice stamps are kept in iCloud. Sign in to iCloud in Settings on this phone to leave one.",
       failed: "That stamp didn't save. Check your connection and try again.",
@@ -508,6 +513,7 @@
       case "recorded": S.mic = { state: "recorded", secs: ev.secs }; break;
       case "short": S.mic = { state: "idle", note: "short" }; break;
       case "denied": S.mic = { state: "idle", note: "denied" }; break;
+      case "askapp": S.mic = { state: "idle", note: "askapp" }; break;
       case "unavailable": S.mic = { state: "idle", note: "unavailable" }; break;
       case "noicloud": S.mic = Object.assign({}, m, { state: m.state === "saving" ? "recorded" : "idle", note: "noicloud" }); break;
       case "failed":

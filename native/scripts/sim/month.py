@@ -54,8 +54,8 @@ class Sim:
     def js(self, body, timeout=30):
         out = os.path.join(self.docs, "sp-out.txt")
         if os.path.exists(out): os.remove(out)
-        # Write then rename: the app polls for sp-run.js every 0.25s and deletes it once read, so it
-        # could otherwise catch the file empty, run nothing and answer "ok " with no value.
+        # Write the script whole, then move it in place: the app polls for sp-run.js every 0.25s, and
+        # catching a half-written (empty) file ran nothing and answered "ok nil" for this step.
         tmp = os.path.join(self.docs, "sp-run.js.tmp")
         with open(tmp, "w") as f: f.write(PRELUDE + body)
         os.replace(tmp, os.path.join(self.docs, "sp-run.js"))

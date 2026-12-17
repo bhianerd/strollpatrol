@@ -17,6 +17,11 @@ final class GameWeb: NSObject {
     /// Voice stamps: recording and playback for the page's "voice" bridge. In Messages they're kept in
     /// CloudKit; in the Trail Playground (no Messages bridge) they stay on this phone.
     private var voice: VoiceStamps?
+    /// In Messages: opens the containing Stroll Patrol app at a URL (the voice bridge's "openapp", to turn the mic on).
+    var openApp: ((URL) -> Void)? {
+        get { voice?.openApp }
+        set { voice?.openApp = newValue }
+    }
     /// The tester log (TesterLog.swift): on in the iMessage app, and in Trail Playground only for the
     /// simulator script that tests it (scripts/sim/tester.py).
     private let tester: TesterLog?
