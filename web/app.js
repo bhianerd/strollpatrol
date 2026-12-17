@@ -1,6 +1,6 @@
 // The game's screens inside iMessage. The native extension loads this page from the app bundle and
 // talks to it through a small bridge:
-//   native -> page: SP_APP.load({ token, saved, me, today, mode, playground })
+//   native -> page: SP_APP.load({ token, saved, me, chat, today, mode, playground })
 //                   SP_APP.setMode("compact" | "expanded")
 //   page -> native: { type: "send", token, bubble: { key, image, caption, sub, summary } }
 //                   { type: "save", token }      this phone's full copy for this chat (its passport)
@@ -71,7 +71,7 @@
   const verb = (ids, one, many) => (ids.length === 1 ? one : many);
 
   // ---------- state ----------
-  const S = { st: null, me: null, today: null, mode: "expanded", playground: false, draft: {}, sent: null,
+  const S = { st: null, me: null, chat: null, today: null, mode: "expanded", playground: false, draft: {}, sent: null,
     mic: { state: "idle" }, playing: null, queue: [], askTester: false, testerName: "" };
   const beatNow = () => G.beatOn(S.st.k, S.today);
   const mine = () => (S.st && S.st.p[S.me]) || null;
@@ -101,13 +101,24 @@
   }
 
   async function load(opts) {
-    S.me = opts.me; S.today = opts.today; S.mode = opts.mode || "expanded"; S.playground = !!opts.playground;
-    S.draft = {}; S.sent = null;
-    if (S.mic.state === "recording" || S.playing) voicePost({ type: "stop" });
-    S.mic = { state: "idle" }; S.playing = null; S.queue = [];
+    // Messages can open us again in the same chat without a new bubble, e.g. after the microphone question
+    // or a trip to another app. Then the bubble it hands over can be missing or older than what's on screen,
+    // so keep the trail, the half-done answer and the voice take instead of starting over.
+    const again = !!(S.st && opts.chat && opts.chat === S.chat && opts.me === S.me && opts.today === S.today);
+    S.me = opts.me; S.today = opts.today; S.mode = opts.mode || "expanded"; S.playground = !!opts.playground; S.chat = opts.chat || null;
+    if (!again) {
+      S.draft = {}; S.sent = null;
+      if (S.mic.state === "recording" || S.playing) voicePost({ type: "stop" });
+      S.mic = { state: "idle" }; S.playing = null; S.queue = [];
+    }
     const fromBubble = await K.decode(opts.token);
     const fromPhone = await K.decode(opts.saved);
-    S.st = fromBubble && fromPhone && fromBubble.c === fromPhone.c ? G.merge(fromPhone, fromBubble) : (fromBubble || fromPhone);
+    let st = fromBubble && fromPhone && fromBubble.c === fromPhone.c ? G.merge(fromPhone, fromBubble) : (fromBubble || fromPhone);
+    if (again && (!st || st.c === S.st.c)) st = G.merge(S.st, st);
+    S.st = st;
+    // Keep this phone's copy up to date with what it was opened with, so a crew that only reached this
+    // phone in a bubble survives Messages closing the app before this phone sends anything.
+    if (S.st) { const full = await K.encode(S.st); if (full !== opts.saved) post({ type: "save", token: full }); }
     render();
     return view();
   }

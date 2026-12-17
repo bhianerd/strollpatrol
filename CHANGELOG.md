@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.2 (build 18)
+
+What to Test:
+
+- The trail mic keeps your place. Open today's trail, tap "Record a voice stamp", answer the microphone question if it shows, record a few seconds and tap Stop. Your trail and your recording should still be there. Play it back, then tap "Save for Sunday".
+- Close Stroll Patrol and open it again from the apps row (not from a bubble). The trail should be where you left it, not starting over.
+- If anything makes you start over, say so in your feedback and what you tapped just before.
+- Everything else plays as in build 16.
+
 ## 0.9.0 (build 16)
 
 What to Test:
