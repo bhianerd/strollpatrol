@@ -95,13 +95,17 @@ function boot() {
       w.addEventListener("error", (e) => errors.push(e.message));
     },
   });
-  const w = dom.window;
+  const w = dom.window; W = w;
   w.console.error = (...a) => errors.push(a.join(" "));
   const host = w.SP_HOST;
   w.SP_HOST = (m) => { if (m.type.startsWith("voice.")) voiceMsgs.push(m); host(m); };
   return { w, d: w.document, errors, voiceMsgs };
 }
-const tick = () => new Promise((r) => setTimeout(r, 15));
+// Waits a moment, then for any opening or send the page is still working on (compression is async,
+// and a busy machine can take longer than the moment).
+let W = null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const tick = async () => { await sleep(15); if (W && W.SP_APP && W.SP_APP._settled) { await W.SP_APP._settled(); await sleep(0); } };
 const text = (d) => d.getElementById("app").textContent;
 async function click(d, label) {
   const b = [...d.querySelectorAll("button")].find((x) => x.textContent.trim() === label || x.getAttribute("aria-label") === label);
