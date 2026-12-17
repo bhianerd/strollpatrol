@@ -11,7 +11,7 @@ empty() { printf '%s\n' '// Filled at build time by scripts/fill-keys.sh from th
 if [ "${1:-}" = --clear ]; then empty; exit 0; fi
 KEY=${TESTER_LOG_KEY:-}
 [ -z "$KEY" ] && [ -f "$HOME/.stroll-patrol/tester-log-key" ] && KEY=$(tr -d '[:space:]' < "$HOME/.stroll-patrol/tester-log-key")
-if [ -z "$KEY" ]; then echo "fill-keys.sh: no TESTER_LOG_KEY; the tester log stays off in this build"; empty; exit 0; fi
+if [ -z "$KEY" ]; then echo "${GITHUB_ACTIONS:+::warning::}fill-keys.sh: no TESTER_LOG_KEY; the tester log stays off in this build"; empty; exit 0; fi
 case "$KEY" in sb_publishable_*) ;; *) echo "fill-keys.sh: TESTER_LOG_KEY must be a publishable key (sb_publishable_...)" >&2; exit 1 ;; esac
 printf '%s\n' '// Filled by scripts/fill-keys.sh for this build. Do not commit.' 'enum TesterLogKey {' "    static let value = \"$KEY\"" '}' > "$F"
 echo "fill-keys.sh: tester log key in place"
