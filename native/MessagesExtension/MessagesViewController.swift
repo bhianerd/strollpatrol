@@ -6,7 +6,7 @@ import UIKit
 /// it hands the page the opened bubble, sends the page's bubbles, keeps this phone's copy of the crew,
 /// and opens the photo picker for Thursday's bounty.
 final class MessagesViewController: MSMessagesAppViewController {
-    private let web = GameWeb(bridge: true, testerLog: true)
+    private let web = GameWeb(bridge: true, testerLog: false)
     /// The bubble this opening last sent, so a second send for the same beat updates it in place.
     private var lastSent: (key: String, session: MSSession)?
 
@@ -51,6 +51,8 @@ final class MessagesViewController: MSMessagesAppViewController {
         let link = message?.url.flatMap(BubbleLink.init(url:))
         var args: [String: Any] = ["me": Self.playerID(conversation), "today": GameWeb.today(), "mode": mode(presentationStyle)]
         args["token"] = link?.token ?? ""
+        args["key"] = link?.key ?? ""
+        args["receipts"] = Store.receipts
         args["saved"] = Store.load(chat: Self.chatKey(conversation)) ?? ""
         // Every crew this phone has played, by crew id: a tapped bubble finds its crew here even when
         // Messages hands over different chat ids than when this phone saved it.
@@ -82,6 +84,11 @@ final class MessagesViewController: MSMessagesAppViewController {
         case "send":
             guard let token = msg["token"] as? String, let bubble = msg["bubble"] as? [String: Any] else { return }
             send(token: token, bubble: bubble, in: conversation)
+        case "reset":
+            guard let chat = msg["chat"] as? String, chat == Self.chatKey(conversation),
+                  let crew = msg["crew"] as? String else { return }
+            Store.reset(chat: chat, crew: crew)
+            lastSent = nil
         case "save":
             guard let token = msg["token"] as? String else { return }
             Store.save(token, chat: Self.chatKey(conversation))
@@ -116,10 +123,30 @@ final class MessagesViewController: MSMessagesAppViewController {
         message.summaryText = bubble["summary"] as? String
         lastSent = (key, s)
 
-        conversation.send(message) { error in
-            guard error != nil else { return }
-            // Messages can refuse a straight send; put it in the compose field so the person taps send.
-            DispatchQueue.main.async { conversation.insert(message, completionHandler: nil) }
+        let card = key.hasSuffix(".postcard")
+        conversation.send(message) { [weak self] error in
+            DispatchQueue.main.async {
+                if error == nil {
+                    if card {
+                        Store.record(key)
+                        self?.web.call("SP_APP.cardResult", ["key": key, "sent": true])
+                    }
+                    return
+                }
+                // A draft in the composer can still be cancelled. Only record a confirmed send.
+                conversation.insert(message) { [weak self] problem in
+                    guard card else { return }
+                    DispatchQueue.main.async {
+                        self?.web.call("SP_APP.cardResult", ["key": key, "sent": false, "composed": problem == nil])
+                    }
+                }
+            }
+        }
+    }
+
+    override func didStartSending(_ message: MSMessage, conversation: MSConversation) {
+        if let url = message.url, let key = BubbleLink(url: url)?.key, key.hasSuffix(".postcard") {
+            Store.record(key)
         }
     }
 
@@ -177,6 +204,27 @@ struct BubbleLink {
 enum Store {
     private static let prefix = "sp.saved."
     private static let crewsKey = "sp.crews"
+    static var receipts: [String: Int] {
+        UserDefaults.standard.dictionary(forKey: "sp.postcards") as? [String: Int] ?? [:]
+    }
+
+    static func record(_ key: String) {
+        let parts = key.split(separator: ".")
+        guard parts.count == 3, let week = Int(parts[1]) else { return }
+        let crew = String(parts[0])
+        var sent = receipts
+        sent[crew] = max(sent[crew] ?? 0, week)
+        UserDefaults.standard.set(sent, forKey: "sp.postcards")
+    }
+
+    static func reset(chat: String, crew: String) {
+        UserDefaults.standard.removeObject(forKey: prefix + chat)
+        var all = crews()
+        // Keep the seat so opening a recent message can restore the same player.
+        all[crew]?.removeValue(forKey: "token")
+        UserDefaults.standard.set(all, forKey: crewsKey)
+    }
+
     static func load(chat: String) -> String? { UserDefaults.standard.string(forKey: prefix + chat) }
     static func save(_ token: String, chat: String) { UserDefaults.standard.set(token, forKey: prefix + chat) }
 

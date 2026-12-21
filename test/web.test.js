@@ -516,3 +516,37 @@ test("other kickoff days keep the plain trailhead", async () => {
   assert.match(text(t.d), /trail opens tomorrow/);
   assert.ok(!t.d.querySelector(".firstbounty"));
 });
+
+test("Monday recovers the previous Sunday once, preserves Monday, and reset is local", async () => {
+  const t = boot(), A = t.w.SP_APP, P = t.w.SP_PLAY._p;
+  await t.w.SP_PLAY.start({ today: "2026-12-13" });
+  await join(t, 0, "Orange cat", "Sam");
+  const original = P.chat;
+  const open = (today, token = original, saved = null) => A.load({ today, me: "seat0001", token, saved });
+  await open("2026-12-14");
+  assert.doesNotMatch(text(t.d), /View Sunday's/);
+  await open("2026-12-21");
+  const sends = [], host = t.w.SP_HOST;
+  t.w.SP_HOST = m => { sends.push(m); host(m); };
+  await click(t.d, "View Sunday's postcard");
+  await click(t.d, "Send the postcard to the chat");
+  assert.match(sends.find(m => m.type === "send").bubble.key, /\.1\.postcard$/);
+  await click(t.d, "← Back to Monday");
+  assert.equal(A.view(), "trail");
+  assert.doesNotMatch(text(t.d), /View Sunday's/);
+  await open("2026-12-21", original, P.chat);
+  assert.doesNotMatch(text(t.d), /View Sunday's/);
+  await open("2026-12-22");
+  assert.doesNotMatch(text(t.d), /View Sunday's/);
+  await click(t.d, "Reset this trail");
+  await click(t.d, "Cancel");
+  assert.equal(A.view(), "trail");
+  await click(t.d, "Reset this trail");
+  await click(t.d, "Reset on this phone");
+  assert.equal(A.view(), "start");
+  assert.equal(sends.filter(m => m.type === "reset").length, 1);
+  await open("2026-12-20");
+  await click(t.d, "Send the postcard to the chat");
+  await open("2026-12-21", P.chat);
+  assert.doesNotMatch(text(t.d), /View Sunday's/);
+});

@@ -16,6 +16,7 @@
   // Sends from the page land here instead of in Messages.
   root.SP_HOST = function (msg) {
     const seat = SEATS[P.seat].id;
+    if (msg.type === "reset") delete P.saved[seat];
     if (msg.type === "save") P.saved[seat] = msg.token;
     if (msg.type === "send") { P.chat = msg.token; P.log.unshift(`${SEATS[P.seat].label}: ${msg.bubble.caption} · ${msg.bubble.sub}`); bar(); }
     if (msg.type === "text") { P.log.unshift(`${SEATS[P.seat].label} would type: ${msg.text}`); bar(); }

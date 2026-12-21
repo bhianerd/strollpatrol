@@ -119,6 +119,7 @@
   let loads = 0; // each opening's number: only the newest one's result goes on screen
   async function load(opts) {
     const seq = ++loads;
+    S.confirmReset = false; S.previous = false; S.pendingCard = null;
     // Messages can open us again in the same chat without a new bubble, e.g. after the microphone question
     // or a trip to another app. Then the bubble it hands over can be missing or older than what's on screen,
     // so keep the trail, the half-done answer and the voice take instead of starting over.
@@ -147,6 +148,13 @@
     // reinstalled). If this phone has played this crew before, it's still the same player.
     const was = st && crews[st.c] && crews[st.c].me;
     if (st && !st.p[S.me] && was && st.p[was]) S.me = was;
+    if (st) {
+      const last = G.beatOn(st.k, S.today).week - 1;
+      const openedCard = fromBubble && opts.key === st.c + "." + last + ".postcard";
+      const posted = Math.max(st.posted || 0, (opts.receipts || {})[st.c] || 0, openedCard ? last : 0);
+      if (posted) st.posted = posted;
+      S.previous = !!(openedCard && last > 0 && G.weekday(S.today) === 1 && st.p[S.me]);
+    }
     S.st = st;
     // Keep this phone's copy up to date with what it was opened with, so a crew that only reached this
     // phone in a bubble survives Messages closing the app before this phone sends anything.
@@ -164,13 +172,37 @@
     if (lateKey) next = G.late(next, S.me, week, lateKey);
     next = G.claim(next, S.me, week - 1); // finished weeks' pulls and prizes go into your own binder
     S.st = next;
+    const card = beat === "postcard";
+    const target = card && S.previous ? week - 1 : week;
+    const seq = loads;
     const full = await K.encode(next);
     let token;
-    try { token = await K.encodeForLink(next, week, G); } catch (e) { toast("That's too much to fit in one message. Try shortening it."); return; }
+    try { token = await K.encodeForLink(card ? { ...next, posted: target } : next, week, G); } catch (e) { toast("That's too much to fit in one message. Try shortening it."); return; }
+    if (seq !== loads) return;
+    if (card) {
+      if (S.pendingCard) return;
+      S.pendingCard = next.c + "." + target + ".postcard";
+    }
     post({ type: "save", token: full, crew: next.c, pid: S.me });
-    post({ type: "send", token, bubble: bubbleFor(next, week, beat, extra) });
+    post({ type: "send", token, bubble: bubbleFor(next, target, beat, extra) });
+    if (card) {
+      if (root.webkit?.messageHandlers?.sp) render();
+      else cardResult({ key: S.pendingCard, sent: true });
+      return;
+    }
     const c = S.draft.catch; S.sent = beat; S.draft = c ? { catch: c } : {}; // a catch-up stays open to show it went in
     render();
+  }
+
+  function cardResult({ key, sent, composed }) {
+    if (!key || key !== S.pendingCard || !S.st) return;
+    S.pendingCard = null;
+    if (sent) {
+      S.st.posted = Number(key.split(".").at(-2));
+      S.sent = "postcard";
+    }
+    render();
+    if (!sent) toast(composed ? "Tap the send arrow in Messages." : "Couldn't send. Try again.");
   }
 
   // What the bubble in the chat shows for each beat.
@@ -216,6 +248,22 @@
   const MIC_ON = ["trailhead", "trail", "bounty", "bounty0", "fork", "campfire", "postcard"];
   function screen() {
     if (S.askTester) return testerCard();
+    if (S.confirmReset) return h("section", { class: "card" },
+      h("h2", {}, "Reset this trail?"),
+      h("p", {}, "This clears the trail for this chat on this phone. Older history and cards saved only here may be lost. Your friends and messages stay unchanged."),
+      h("p", {}, "Open a recent trail message to rejoin, or start a new trail."),
+      h("button", { class: "ghost", onclick: () => { S.confirmReset = false; render(); } }, "Cancel"),
+      h("button", { class: "primary", onclick: () => {
+        post({ type: "reset", crew: S.st.c, chat: S.chat });
+        load({ me: S.opened, today: S.today, mode: S.mode, playground: S.playground });
+      } }, "Reset on this phone"));
+    if (S.previous && inCrew()) {
+      const card = postcard();
+      card.prepend(h("button", { class: "ghost back", onclick: () => {
+        S.previous = false; render(); root.scrollTo?.(0, 0);
+      } }, "← Back to Monday"));
+      return card;
+    }
     if (S.binder && inCrew()) return binderView();
     if (S.past && inCrew()) return pastView();
     const v = view(); const el = SCREENS[v]();
@@ -223,12 +271,20 @@
       el.prepend(h("button", { class: "ghost back", onclick: () => { S.draft = {}; S.sent = null; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"));
       return el;
     }
+    if (inCrew() && G.weekday(S.today) === 1 && beatNow().week > 1 && (S.st.posted || 0) < beatNow().week - 1) {
+      el.prepend(h("button", { class: "ghost", onclick: () => {
+        S.previous = true; render(); root.scrollTo?.(0, 0);
+      } }, "View Sunday's postcard"));
+    }
     const cu = catchUp(); if (cu) el.insertBefore(cu, el.querySelector(":scope > .sendbar"));
     if (MIC_ON.includes(v)) { const g = sealLater(); if (g) el.insertBefore(g, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const pz = prizeNote(); if (pz) el.insertBefore(pz, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const b = binderButton(); if (b) el.insertBefore(b, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const b = pastButton(); if (b) el.insertBefore(b, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const m = trailMic(v); if (m) el.insertBefore(m, el.querySelector(":scope > .sendbar")); } // Send stays last
+    if (S.st) el.insertBefore(h("button", { class: "ghost small", onclick: () => {
+      S.confirmReset = true; render(); root.scrollTo?.(0, 0);
+    } }, "Reset this trail"), el.querySelector(":scope > .sendbar"));
     return el;
   }
 
@@ -507,7 +563,7 @@
   }
 
   function postcard() {
-    const { week } = beatNow(); const pc = G.postcard(S.st, week); const [tag, cls] = weekTag(week);
+    const week = beatNow().week - (S.previous ? 1 : 0); const pc = G.postcard(S.st, week); const [tag, cls] = weekTag(week);
     const r = G.forkResult(S.st, week); const p = pc.place;
     const rows = [];
     rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week at " + p.name), h("p", {}, r.votes[0] + r.votes[1] ? `Picked on Friday by ${joinNames(namesOf(S.st, r.faces[r.win]))}${r.tie ? ", after a coin toss" : ""}.` : "The trail picked this one.")));
@@ -518,7 +574,8 @@
     if (pl.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week's pulls"),
       h("p", { class: "fine", style: "text-align:left" }, "Everyone who stamped this week pulls one common card."),
       h("div", { class: "deal-row" }, pl.map((x) => pcard(x, { key: `pull.${week}.${x.pid}`, who: `For ${x.name}` })))));
-    if (pc.reveal) rows.push(revealRow(pc, week));
+    if (pc.reveal && S.previous) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Trailhead guesses"), pc.reveal.map(g => h("p", {}, g.name + ": " + g.guess))));
+    else if (pc.reveal) rows.push(revealRow(pc, week));
     if (pc.voices.length) rows.push(voiceRow(pc.voices));
     if (pc.stamped.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Stamped by"), faces(pc.stamped)));
     return h("section", { class: "pc" },
@@ -527,11 +584,11 @@
       h("div", { class: "pback" }, rows),
       pc.reveal ? h("div", { class: "card" }, h("b", {}, "A month on the trail."), h("p", { class: "sub", style: "margin:6px 0" }, "Up for a real call or a meetup this month?"),
         h("button", { class: "ghost", onclick: () => post({ type: "text", text: "A month of Stroll Patrol! Who's up for a call this week?" }) }, "Suggest a call in the chat")) : null,
-      h("p", { class: "fine" }, "A new trail opens Monday."),
+      h("p", { class: "fine" }, S.previous ? "Sunday’s postcard · Week " + week : "A new trail opens Monday."),
       // Send stays on screen however long the back of the postcard gets (week 4 has the reveal too):
       // a bar that sticks to the bottom of the sheet until you scroll down to where it sits.
       h("div", { class: "sendbar" },
-        sent("postcard", "Postcard sent.") || h("button", { class: "primary", onclick: () => send(S.st, "postcard") }, "Send the postcard to the chat")));
+        S.pendingCard ? "Sending…" : S.st.posted >= week ? "Postcard sent." : h("button", { class: "primary", onclick: () => send(S.st, "postcard") }, "Send the postcard to the chat")));
   }
 
   // The month's guesses, unsealed person by person. Friends say which ones came true (never their own),
@@ -907,7 +964,7 @@
     });
   }
 
-  const api = { load: (opts) => track(load(opts)), _settled: settled, setMode, view, joinNames, bubbleFor, voice, tester, _state: S };
+  const api = { cardResult, load: (opts) => track(load(opts)), _settled: settled, setMode, view, joinNames, bubbleFor, voice, tester, _state: S };
   root.SP_APP = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

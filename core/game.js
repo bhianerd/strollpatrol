@@ -380,6 +380,9 @@
     if (!a) return b; if (!b) return a;
     if (a.c !== b.c) return b; // a different crew: the opened bubble wins
     const out = { v: 1, c: a.c, k: a.k, h: a.h, p: {} };
+    // The highest postcard week seen in a message survives opening older bubbles.
+    const posted = Math.max(a.posted || 0, b.posted || 0);
+    if (posted) out.posted = posted;
     new Set([...Object.keys(a.p), ...Object.keys(b.p)]).forEach((pid) => {
       const x = a.p[pid], y = b.p[pid];
       const win = !x ? y : !y ? x : ((y.s || 0) > (x.s || 0) ? y : x), lose = win === x ? y : x;

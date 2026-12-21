@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0 (build 22)
+
+What to Test:
+
+- Miss Sunday's postcard? On Monday, open the latest trail message and tap "View Sunday's postcard" to send last week's card. Check that Monday's question is still there when you go back.
+- If a trail gets stuck, tap "Reset this trail" at the bottom. Confirm to clear this phone's copy for that chat. Tap a recent trail message to rejoin or start fresh. Older history saved only on this phone may be lost.
+- Includes the Thursday bounty and trail reopening fixes from build 21. This release skips the beta tester sign-in.
+
 ## 0.9.5 (build 21)
 
 What to Test:
