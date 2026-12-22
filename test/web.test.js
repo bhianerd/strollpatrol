@@ -67,13 +67,14 @@ async function join(t, i, catName, name, guesses) {
   await seat(t, i);
   await click(t.d, catName);
   await type(t.w, t.d.querySelector("input[type=text]"), name);
-  await click(t.d, "Next");
-  assert.ok(!t.d.querySelector(".chips"), "no tappable sample guesses at the Trailhead");
-  if (!t.d.querySelector(".guessfld")) { await click(t.d, i === 0 ? "Start the trail" : "Send"); return; }
-  assert.match(t.d.querySelector(".eg").textContent, /^For example: /);
+  assert.ok(!t.d.querySelector(".guessfld"), "no predictions in setup");
+  await click(t.d, i === 0 ? "Send invite to this chat" : "Join & notify the chat");
   const g = Object.entries(guesses || {});
+  if (!g.length) return;
+  await click(t.d, t.d.querySelector(".sealopen").textContent);
+  assert.match(t.d.querySelector(".eg").textContent, /^For example: /);
   for (const [friend, text] of g) await type(t.w, box(t.d, friend), text);
-  await click(t.d, g.length ? "Seal them and send" : "Skip the guesses for now");
+  await click(t.d, "Seal them");
 }
 // A button inside the reveal's section about one friend ("About Sam", "About you").
 async function clickIn(d, about, label) {
@@ -101,7 +102,7 @@ test("a crew of three plays a whole week, then the week-4 reveal", async () => {
   await join(t, 1, "Black cat", "Lee", {});
   // Kit guesses about each friend already on the trail; a box can stay empty.
   await join(t, 2, "Grey cat", "Kit", { Sam: "Sam visits someone" });
-  assert.match(lastSend(t), /Sam, Lee and Kit are on the trail/);
+  assert.match(sends.findLast((x) => x.bubble.key.endsWith(".trailhead")).bubble.sub, /Sam, Lee and Kit are on the trail/);
   assert.match(text(t.d), /trail opens tomorrow/);
 
   // Monday: the trail card
@@ -171,7 +172,7 @@ test("a crew of three plays a whole week, then the week-4 reveal", async () => {
   const pcSend = sends[sends.length - 1].bubble;
   assert.equal(pcSend.cats.length, 3);
   assert.deepEqual(pcSend.cats.map((c) => "art/" + c).sort(), shown.slice().sort());
-  assert.ok(sends.slice(0, -1).every((s) => !s.bubble.cats), "only the postcard bubble carries cats");
+  assert.ok(sends.slice(0, -1).every((s) => Boolean(s.bubble.cats) === s.bubble.key.endsWith(".trailhead")), "only invites and postcards carry the crew");
 
   // The weekly pull: everyone who stamped this week gets one common card, dealt on the postcard.
   assert.match(text(t.d), /This week's pulls/);
@@ -381,18 +382,17 @@ test("the month's guesses stay open: one about each friend, a late joiner, cards
   await join(t, 0, "Orange cat", "Sam");
   await join(t, 1, "Black cat", "Lee", { Sam: "Sam actually does a call" });
 
-  // Week 3 Thursday: Kit joins late. The join screen asks about the rest of the month, one box per friend.
+  // Week 3 Thursday: Kit joins late. Joining lands on today’s activity. Guesses are optional afterwards.
   await nextDay(t, 18);
   await seat(t, 2);
   await click(t.d, "Grey cat");
   await type(t.w, t.d.querySelector("input[type=text]"), "Kit");
-  await click(t.d, "Next");
-  assert.match(text(t.d), /One guess about each friend for the rest of this month\. Sealed until week 4\./);
-  assert.deepEqual([...t.d.querySelectorAll(".guessfld")].map((l) => l.firstChild.textContent), ["About Sam", "About Lee"]);
-  await click(t.d, "Skip the guesses for now");
-  // ...and can still seal them from the bounty screen (not only Monday to Wednesday), one at a time.
+  assert.ok(!t.d.querySelector(".guessfld"));
+  await click(t.d, "Join & notify the chat");
   assert.match(text(t.d), /Thursday bounty/);
   await click(t.d, "Make your guesses about Sam and Lee");
+  assert.match(text(t.d), /One guess about each friend for the rest of this month\. Sealed until week 4\./);
+  assert.deepEqual([...t.d.querySelectorAll(".guessfld")].map((l) => l.firstChild.textContent), ["About Sam", "About Lee"]);
   await type(t.w, box(t.d, "Sam"), "Sam visits someone");
   await click(t.d, "Seal them");
   assert.match(text(t.d), /Sealed\. Nobody else sees it until week 4\./);
@@ -488,9 +488,9 @@ test("a Thursday kickoff has that day's bounty on the trailhead, with a catch-up
   await join(t, 0, "Orange cat", "Sam");
   await join(t, 1, "Black cat", "Mo", {});
   await seat(t, 0);
-  assert.match(text(t.d), /It's Thursday, so the trail starts with a bounty today/);
+  assert.match(text(t.d), /Thursday bounty/);
   assert.ok(t.d.querySelector(".firstbounty"), "the first-day bounty is on the trailhead");
-  assert.ok(t.d.querySelector("section > .hero + .firstbounty"), "the first-day bounty sits right under the hero, on screen without scrolling");
+  assert.ok(t.d.querySelector("section.kickoff > .firstbounty:not(details *)"), "the first-day bounty is on the main screen");
   await type(t.w, t.d.querySelector(".firstbounty input[placeholder='One word for your week']"), "acorn");
   await click(t.d, "Send my bounty");
   assert.match(lastSend(t), /Thursday bounty · Sam found something on day one/);
@@ -574,4 +574,44 @@ test("Monday recovers the previous Sunday once, preserves Monday, and reset is l
   await click(t.d, "Send the postcard to the chat");
   await open("2026-12-21", P.chat);
   assert.doesNotMatch(text(t.d), /View Sunday's/);
+});
+
+test("one screen to start or join, with a live cat preview and no required typing", async () => {
+  const t = boot(), A = t.w.SP_APP, messages = [];
+  t.w.webkit = { messageHandlers: { sp: { postMessage: (m) => messages.push(m) } } };
+  const host = { me: "host", today: "2026-12-22", chat: "friends" };
+  await A.load({ ...host, mode: "compact" });
+  await click(t.d, "Start");
+  assert.equal(messages[0].type, "expand");
+  A.setMode("expanded");
+  const selected = () => t.d.querySelector('.catgrid [aria-pressed="true"]');
+  assert.equal(selected().getAttribute("aria-label"), "Orange cat");
+  await click(t.d, "Grey cat");
+  assert.ok(t.d.querySelector(".crewcats img").src.endsWith("cat8-3.png"));
+  assert.ok(!messages.some((m) => m.type === "send"));
+  const go = t.d.querySelector(".welcome .primary");
+  go.click(); go.click(); await tick();
+  const sends = () => messages.filter((m) => m.type === "send");
+  assert.equal(sends().length, 1);
+  const { token, bubble } = sends()[0];
+  assert.equal(bubble.caption, "Tap to join Stroll Patrol");
+  assert.equal(bubble.cats.length, 1);
+  assert.match(bubble.sub, /Grey cat/);
+  assert.match(text(t.d), /Sending to the chat/);
+  A.inviteResult({ key: bubble.key, sent: false, composed: false });
+  await click(t.d, "Try sending again");
+  assert.equal(sends()[1].bubble.key, bubble.key);
+  A.inviteResult({ key: bubble.key, sent: false, composed: true });
+  assert.match(text(t.d), /send arrow/);
+  A.inviteResult({ key: bubble.key, sent: true });
+  assert.match(text(t.d), /Invite sent/);
+  assert.match(text(t.d), /Sun Dec 27/);
+  await A.load({ ...host, me: "friend", token });
+  assert.match(text(t.d), /Grey cat is already here/);
+  assert.equal(selected().getAttribute("aria-label"), "Orange cat");
+  assert.ok(t.d.querySelector('[aria-label="Grey cat"]').disabled);
+  await click(t.d, "Join & notify the chat");
+  assert.equal(sends()[2].bubble.cats.length, 2);
+  assert.ok(!t.d.querySelector(".guessfld"));
+  assert.deepEqual(t.errors, []);
 });

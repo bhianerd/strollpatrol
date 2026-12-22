@@ -17,7 +17,6 @@ h2{margin:4px 0 2px;font-size:20px;color:var(--forest)}
 .catgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 12px}
 .catgrid button{border:2px solid #eee;background:#fff;border-radius:14px;padding:4px;position:relative}
 .catgrid button img{width:100%;display:block}
-.catgrid button.sel{border-color:var(--sunset);background:#fff4e6}
 .catgrid button:disabled{opacity:.25}
 .fld{display:block;font-size:13px;color:var(--muted);margin:0 0 10px}
 .fld input,textarea{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #ddd;border-radius:12px;background:#fff}
@@ -208,3 +207,30 @@ body.compact #app{padding-top:10px}
 .past .pdh span{font-size:12px;color:var(--muted)}
 .past .pday .line{margin:4px 0}
 .past .pday .ghost{margin-top:6px}
+
+/* The first postcard doubles as a live preview of the crew. */
+.welcome-scene{width:min(100%,clamp(170px,32vh,322px));margin:0 auto;isolation:isolate;border:5px solid white;border-radius:19px;box-shadow:0 2px 6px #55350f20;overflow:hidden}
+.welcome-scene .front{width:100%;display:block;height:auto;aspect-ratio:1200/792}
+.welcome-scene .crewcats{width:100%;bottom:4%;gap:2%}
+.welcome-scene .crewcats img{width:19%;max-width:80px;filter:drop-shadow(0 3px 1px #3f280e25)}
+.welcome h2,.kickoff h2{font:800 26px/1.12 ui-rounded,-apple-system,sans-serif;letter-spacing:-.5px;margin:15px 0 6px}
+.welcome .intro,.nextstop p,.route{font-size:15px;line-height:1.38;margin:4px 0;color:#50483e}
+.welcome .choose{display:flex;align-items:center;justify-content:space-between;margin-top:16px;font-size:15px}
+.welcome .catname{color:var(--forest);font-size:13px;font-weight:600}
+.welcome .catgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.welcome .catgrid button{min-height:46px;border-color:var(--line);display:grid;place-items:center}
+.welcome .catgrid img{height:clamp(38px,7vh,62px);object-fit:contain}
+.welcome .catgrid [aria-pressed=true]{background:#e0efce;border-color:var(--forest)}
+.welcome .catgrid [aria-pressed=true]::after{content:"✓";position:absolute;right:2px;bottom:2px;border-radius:50%;background:var(--forest);color:white;font:bold 13px/19px system-ui;width:19px}
+.welcome .fld{font-size:15px;font-weight:600;color:var(--ink);margin-bottom:6px}
+.welcome .fld span,.welcome .fine,.welcome .faces,.kickoff .faces{color:#625a50;font-weight:400}
+.welcome .fld input{font-weight:400;min-height:44px;border-color:#caba9e}
+.welcome .fine{font-size:13px;line-height:1.35;margin:8px auto}
+.guide{margin:10px 0;border-top:1px solid var(--line)}
+.guide summary{padding:13px 0;color:var(--forest);font-weight:600;font-size:15px;cursor:pointer}
+.route{font-size:14px}
+.route div{display:grid;grid-template-columns:78px 1fr;gap:6px;margin-bottom:9px}
+.route b,.nextstop b{color:var(--forest);font-weight:700}
+.inviteStatus{margin:8px 0 12px;background:#e2efd5;color:var(--forest2);padding:12px;border-radius:14px;line-height:1.35;font-weight:600;font-size:15px}
+.welcome,.kickoff,.peek{overflow-wrap:anywhere}
+@media(max-height:650px){.welcome h2{margin-top:10px}.welcome .choose{margin-top:9px}}

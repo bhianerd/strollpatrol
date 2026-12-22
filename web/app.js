@@ -126,6 +126,7 @@
     const again = !!(S.st && opts.chat && opts.chat === S.chat && opts.me === S.opened && opts.today === S.today);
     S.opened = opts.me; S.me = opts.me; S.today = opts.today; S.mode = opts.mode || "expanded"; S.playground = !!opts.playground; S.chat = opts.chat || null;
     if (!again) {
+      S.invite = null; S.toolsOpen = false;
       S.draft = {}; S.sent = null; S.binder = false; S.past = false;
       if (S.mic.state === "recording" || S.playing) voicePost({ type: "stop" });
       S.mic = { state: "idle" }; S.playing = null; S.queue = [];
@@ -155,6 +156,7 @@
       if (posted) st.posted = posted;
       S.previous = !!(openedCard && last > 0 && G.weekday(S.today) === 1 && st.p[S.me]);
     }
+    if (S.invite && S.invite.crew !== st?.c) S.invite = null;
     S.st = st;
     // Keep this phone's copy up to date with what it was opened with, so a crew that only reached this
     // phone in a bubble survives Messages closing the app before this phone sends anything.
@@ -171,7 +173,6 @@
     const lateKey = S.draft.catch === beat && catching() ? ([...CATCH, FIRST].find((c) => c[0] === beat) || [])[2] : null;
     if (lateKey) next = G.late(next, S.me, week, lateKey);
     next = G.claim(next, S.me, week - 1); // finished weeks' pulls and prizes go into your own binder
-    S.st = next;
     const card = beat === "postcard";
     const target = card && S.previous ? week - 1 : week;
     const seq = loads;
@@ -183,8 +184,13 @@
       if (S.pendingCard) return;
       S.pendingCard = next.c + "." + target + ".postcard";
     }
+    S.st = next;
     post({ type: "save", token: full, crew: next.c, pid: S.me });
-    post({ type: "send", token, bubble: bubbleFor(next, target, ["mon", "tue"].includes(beat) ? "trail" : beat, extra) });
+    const bubble = bubbleFor(next, target, ["mon", "tue"].includes(beat) ? "trail" : beat, extra);
+    if (beat === "trailhead") {
+      S.invite = { key: bubble.key, crew: next.c, state: root.webkit?.messageHandlers?.sp ? "sending" : "sent" };
+    } else S.invite = null;
+    post({ type: "send", token, bubble });
     if (card) {
       if (root.webkit?.messageHandlers?.sp) render();
       else cardResult({ key: S.pendingCard, sent: true });
@@ -211,7 +217,12 @@
     const key = `${st.c}.${week}.${beat}${extra?.step ? "_" + extra.step : ""}`;
     const ids = (k) => G.who(st, week, k);
     let caption, sub, image = BEAT_ART[beat];
-    if (beat === "trailhead") { const c = G.crew(st); caption = "Stroll Patrol"; sub = `${joinNames(namesOf(st, c))} ${verb(c, "is", "are")} on the trail`; }
+    if (beat === "trailhead") {
+      const c = G.crew(st);
+      caption = c.length < G.MAX_CREW ? "Tap to join Stroll Patrol" : "Stroll Patrol · Crew complete";
+      sub = `${joinNames(namesOf(st, c))} ${verb(c, "is", "are")} on the trail`;
+      image = welcomeArt;
+    }
     else if (beat === "trail") { const d = ids(extra?.step || "t"); caption = "On the trail"; sub = `${joinNames(namesOf(st, d))} checked in`; }
     else if (beat === "bounty") { const d = ids("b"); caption = C.BOUNTY.title; sub = `${joinNames(namesOf(st, d))} found something`; }
     else if (beat === "bounty0") { const d = ids("d"); caption = C.BOUNTY.title; sub = `${joinNames(namesOf(st, d))} found something on day one`; image = BEAT_ART.bounty; }
@@ -219,7 +230,7 @@
       const r = G.forkResult(st, week); const pl = r.places.map((id) => C.PLACES.find((p) => p.id === id).name);
       caption = `${pl[0]} or ${pl[1]}?`; sub = `${joinNames(namesOf(st, ids("f")))} picked a way`;
     } else if (beat === "campfire") { const d = ids("a"); caption = "Campfire"; sub = `${joinNames(namesOf(st, d))} sat by the fire`; }
-    let cats;
+    let cats = beat === "trailhead" ? crewCats(st) : undefined;
     if (beat === "postcard") { const pc = G.postcard(st, week); image = pc.place.art; caption = `Postcard from ${pc.place.name}`; sub = `Week ${week}`; cats = crewCats(st); }
     if (beat === "cametrue") { const pz = G.prizes(st, G.monthOf(week)).find((x) => extra && x.pid === extra.winner && x.about === (extra.about || null)); caption = pz ? `${pz.name}'s guess came true` : "A guess came true"; sub = pz ? `${C.RARITY[pz.rarity]} card: ${pz.text}` : "On this week's postcard"; image = "capy-plain.png"; }
     if (beat === "dare") { const dr = G.dares(st, G.monthOf(week)).find((x) => x.pid === S.me); caption = dr ? `${dr.name} swapped their dare` : "A dare got swapped"; sub = dr ? `New dare: ${dr.text}` : "On this week's postcard"; image = "capy-plain.png"; }
@@ -268,6 +279,10 @@
     if (S.binder && inCrew()) return binderView();
     if (S.past && inCrew()) return pastView();
     const v = view(); const el = SCREENS[v]();
+    if (v !== "trailhead" && inCrew()) {
+      const status = inviteStatus();
+      if (status) el.prepend(status);
+    }
     if (catching()) {
       el.prepend(h("button", { class: "ghost back", onclick: () => { S.draft = {}; S.sent = null; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"));
       return el;
@@ -283,9 +298,20 @@
     if (MIC_ON.includes(v)) { const b = binderButton(); if (b) el.insertBefore(b, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const b = pastButton(); if (b) el.insertBefore(b, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const m = trailMic(v); if (m) el.insertBefore(m, el.querySelector(":scope > .sendbar")); } // Send stays last
-    if (S.st) el.insertBefore(h("button", { class: "ghost small", onclick: () => {
-      S.confirmReset = true; render(); root.scrollTo?.(0, 0);
-    } }, "Reset this trail"), el.querySelector(":scope > .sendbar"));
+    if (S.st) {
+      const reset = h("button", { class: "ghost small", onclick: () => {
+        S.confirmReset = true; render(); root.scrollTo?.(0, 0);
+      } }, "Reset this trail");
+      if (v === "join") el.querySelector(".guide").append(reset);
+      else el.insertBefore(reset, el.querySelector(":scope > .sendbar"));
+    }
+    if (v === "trailhead") {
+      const extras = h("details", { class: "guide" }, h("summary", {}, "Voice notes, cards & settings"));
+      for (const child of el.querySelectorAll(":scope > .mic, :scope > .binderbtn, :scope > .ghost")) extras.append(child);
+      extras.open = S.toolsOpen || S.mic.state !== "idle";
+      extras.ontoggle = () => { if (extras.isConnected) S.toolsOpen = extras.open; };
+      el.append(extras);
+    }
     return el;
   }
 
@@ -294,12 +320,12 @@
       h("div", { style: "flex:1" }, h("b", {}, "Ranger sign-in"), h("span", {}, "One quick thing before the trail")),
       h("button", { class: "primary", style: "width:auto;padding:10px 16px;margin:0", onclick: () => post({ type: "expand" }) }, "Open"));
     const v = view();
-    const T = { start: ["Start a Stroll Patrol", "A week-long trail for your friends"], join: ["Join the trail", "Pick your cat"], full: ["This trail is full", "Four is the most"],
+    const T = { start: ["Start a trail", "Daily questions with friends"], join: ["Join the trail", "Pick a cat to play along"], full: ["This trail is full", "Four is the most"],
       trailhead: firstDayToday() ? ["Trailhead", "It's Thursday: the bounty's open"] : ["Trailhead", "The trail opens tomorrow"], bounty0: ["First-day bounty", "What's in front of you?"], trail: ["On the trail", "One quick question"], bounty: ["Thursday bounty", "A photo from your day"],
       fork: ["Friday fork", "Pick where the postcard happens"], campfire: ["Campfire", "One question, if you want"], postcard: ["Sunday postcard", "This week, all together"] }[v];
     return h("div", { class: "peek" }, img(v === "postcard" ? G.postcard(S.st, beatNow().week).place.art : BEAT_ART[v] || "capy-plain.png", "", ""),
       h("div", { style: "flex:1" }, h("b", {}, T[0]), h("span", {}, T[1])),
-      h("button", { class: "primary", style: "width:auto;padding:10px 16px;margin:0", onclick: () => post({ type: "expand" }) }, "Open"));
+      h("button", { class: "primary", style: "width:auto;padding:10px 16px;margin:0", onclick: () => post({ type: "expand" }) }, v === "start" ? "Start" : v === "join" ? "Join" : "Open"));
   }
 
   // ---------- tester log: the one-time name question ----------
@@ -347,71 +373,86 @@
   }
   const weekTag = (week) => (G.isRevealWeek(week) ? ["Week " + week + " · reveal", "d4"] : ["Week " + week, ""]);
 
-  // Start a crew (no bubble yet) or join one: pick a cat and a name, then the trailhead guess.
+  // The preview and the invitation use the same scene. No trail exists until Send.
+  const welcomeArt = "postcard-sunflower-meadow.png";
+  function welcomeScene(cats) {
+    return h("div", { class: "scene welcome-scene", "aria-hidden": "true" },
+      img(welcomeArt, "front"),
+      h("div", { class: "crewcats" }, cats.map((art) => img(art))));
+  }
+
   function pickCat(starting) {
     const d = S.draft;
-    if (d.step === "guess") return guessScreen(starting);
-    if (d.name == null && S.testerName) d.name = S.testerName.slice(0, C.NAME_LIMIT); // the ranger sign-in's name, still editable
-    const free = S.st ? G.freeCats(S.st, S.me) : C.CATS.map((c) => c.id);
-    const name = h("input", { type: "text", maxLength: C.NAME_LIMIT, value: d.name || "", placeholder: "What friends call you", oninput: (e) => { d.name = e.target.value; } });
-    const grid = h("div", { class: "catgrid" }, C.CATS.map((c) => h("button", {
-      class: d.cat === c.id ? "sel" : "", disabled: !free.includes(c.id), "aria-label": c.name,
-      onclick: () => { d.cat = c.id; render(); },
-    }, img(c.art, "", c.name))));
-    const others = S.st ? G.crew(S.st) : [];
-    return h("section", {},
-      hero("capy-plain.png", starting ? "Start a trail" : "Join the trail", starting ? "A small game for your group chat, one beat a day. Pick your cat." : "Pick a cat that's still free."),
+    const others = starting ? [] : G.crew(S.st);
+    const free = starting ? C.CATS.map((c) => c.id) : G.freeCats(S.st, S.me);
+    if (!free.includes(d.cat)) d.cat = free[0];
+    if (d.name == null && S.testerName) d.name = S.testerName.slice(0, C.NAME_LIMIT);
+    const selected = () => C.CATS.find((c) => c.id === d.cat);
+    const scene = welcomeScene(others.map((p) => catArt(S.st, p)).concat(selected().art));
+    const label = h("span", { class: "catname", "aria-live": "polite" }, selected().name);
+    const grid = h("div", { class: "catgrid", role: "group", "aria-label": "Pick your cat" },
+      C.CATS.map((c) => h("button", {
+        type: "button", disabled: !free.includes(c.id), "aria-label": c.name,
+        "aria-pressed": String(d.cat === c.id),
+        onclick: () => {
+          d.cat = c.id;
+          label.textContent = c.name;
+          scene.querySelector(".crewcats img:last-child").src = ART + c.art;
+          for (const button of grid.children) button.setAttribute("aria-pressed", String(button.getAttribute("aria-label") === c.name));
+        },
+      }, img(c.art))));
+    const name = h("input", { type: "text", maxLength: C.NAME_LIMIT, value: d.name || "", enterKeyHint: "done",
+      placeholder: "What friends call you", oninput: (e) => { d.name = e.target.value; },
+      onkeydown: (e) => { if (e.key === "Enter") e.target.blur(); } });
+    const go = h("button", { class: "primary", onclick: async () => {
+      if (go.disabled) return;
+      go.disabled = true;
+      try {
+        const player = { cat: d.cat, name: name.value };
+        const trail = starting ? G.newCrew({ ...player, crewId: G.hash(S.me + S.today + Math.random()).toString(36), today: S.today, host: S.me })
+          : G.join(S.st, S.me, player);
+        await send(trail, "trailhead");
+      } finally { go.disabled = false; }
+    } }, starting ? "Send invite to this chat" : "Join & notify the chat");
+    return h("section", { class: "welcome" },
+      scene,
+      h("h2", {}, starting ? "Start a trail" : "Join the trail"),
       others.length ? faces(others, `${joinNames(namesOf(S.st, others))} ${verb(others, "is", "are")} already here`) : null,
+      h("p", { class: "intro" }, "Swap answers and photos in Messages, one minute a day. Open a group postcard on Sundays."),
+      h("div", { class: "choose" }, h("b", {}, "Pick your cat"), label),
       grid,
-      h("label", { class: "fld" }, "Your name", name),
-      h("button", { class: "primary", disabled: !d.cat, onclick: () => { d.step = "guess"; render(); } }, "Next"));
+      h("label", { class: "fld" }, "Your name ", h("span", {}, "(optional)"), name),
+      go,
+      h("p", { class: "fine" }, starting ? "Up to 4 people, including you. Friends tap the invite to join." : "Your cat and name will appear in this chat."),
+      h("details", { class: "guide" }, h("summary", {}, "How does it work?"), weekGuide()));
+  }
+
+  function weekGuide() {
+    return h("div", { class: "route" }, [
+      ["Mon–Wed", "Break the ice, swap stories and make plans."],
+      ["Thu–Fri", "Share a photo and vote on the postcard destination."],
+      ["Sat", "Pick a campfire question. You choose whether to share your answer."],
+      ["Sun", "Open the postcard. Play once during the week to earn a card with a friend."],
+    ].map(([when, what]) => h("div", {}, h("b", {}, when), h("span", {}, what))),
+    h("p", {}, "Tap the latest trail message to return. Missed a day? Catch up before Sunday’s postcard."));
   }
 
   // The month whose guess is open today (month 1 for a new crew), and how to ask for it.
   const guessWin = () => (S.st ? G.guessWindow(S.st.k, S.today) : { month: 1, reveal: 4, fresh: true });
 
   // One short box per friend, filled from the draft so a re-render keeps what's typed. Any box can stay empty.
-  function guessBoxes(friends, onType) {
+  function guessBoxes(friends) {
     const d = S.draft; d.guesses = d.guesses || {};
     return friends.map((pid) => {
       const ta = h("textarea", { class: "about-guess", rows: 2, maxLength: C.TRAILHEAD.limit, value: d.guesses[pid] || "", placeholder: `Your guess about ${G.nameOf(S.st, pid)}`,
-        oninput: (e) => { d.guesses[pid] = e.target.value; if (onType) onType(); } });
+        oninput: (e) => { d.guesses[pid] = e.target.value; } });
       return h("label", { class: "fld guessfld" }, `About ${G.nameOf(S.st, pid)}`, ta, counted(ta, C.TRAILHEAD.limit));
     });
   }
   const typedGuesses = (friends) => { const g = S.draft.guesses || {}; const out = {}; friends.forEach((pid) => { if ((g[pid] || "").trim()) out[pid] = g[pid]; }); return out; };
 
-  function guessScreen(starting) {
-    const d = S.draft; const win = guessWin();
-    const friends = starting || !S.st ? [] : G.crew(S.st).filter((x) => x !== S.me);
-    const label = () => (Object.keys(typedGuesses(friends)).length ? "Seal them and send" : "Send");
-    const go = async (withGuesses) => {
-      let st;
-      if (starting) {
-        const crewId = G.hash(S.me + S.today + Math.random()).toString(36);
-        st = G.newCrew({ crewId, today: S.today, host: S.me, cat: d.cat, name: d.name });
-      } else st = G.join(S.st, S.me, { cat: d.cat, name: d.name });
-      const g = withGuesses ? typedGuesses(friends) : {};
-      if (Object.keys(g).length) st = G.sealAbout(st, S.me, win.month, g);
-      await send(st, "trailhead");
-    };
-    const sendBtn = h("button", { class: "primary", onclick: () => go(true) }, label());
-    if (!friends.length) {
-      return h("section", {},
-        hero("capy-plain.png", "Trailhead", `Once friends join, everyone makes one guess about each friend, sealed until week ${win.reveal}.`),
-        h("button", { class: "primary", onclick: () => go(false) }, starting ? "Start the trail" : "Send"));
-    }
-    return h("section", {},
-      hero("capy-plain.png", "Trailhead", C.TRAILHEAD.ask(win.fresh, win.reveal)),
-      h("p", { class: "fine eg" }, C.TRAILHEAD.eg),
-      guessBoxes(friends, () => { sendBtn.textContent = label(); }),
-      sendBtn,
-      h("button", { class: "ghost", onclick: () => go(false) }, "Skip the guesses for now"),
-      h("p", { class: "fine" }, `Nobody sees guesses until week ${win.reveal}.`));
-  }
-
   function fullScreen() {
-    return h("section", {}, hero("capy-plain.png", "This trail is full", "Four friends is the most a trail can hold. You can start your own from the app drawer."),
+    return h("section", {}, hero("capy-plain.png", "This trail is full", "Four friends is the most a trail can hold. Open Stroll Patrol in a different chat to start your own."),
       faces(G.crew(S.st)));
   }
 
@@ -449,21 +490,46 @@
 
   // Kickoff day on a Thursday: the day's bounty is already open.
   const firstDayToday = () => !!(S.st && G.firstDayBounty(S.st.k) && S.today === S.st.k);
-  function trailhead() {
-    const c = G.crew(S.st);
-    const thu = firstDayToday();
-    return h("section", {},
-      hero("capy-plain.png", "You're at the trailhead", thu ? "It's Thursday, so the trail starts with a bounty today. After that, one small thing a day, about a minute each."
-        : "The trail opens tomorrow. One small thing a day, about a minute each.", "Week 1"),
-      // Kickoff Thursday: the bounty goes right under the hero, so it's on screen without scrolling.
-      thu ? firstBountyCard() : null,
-      faces(c, `${joinNames(namesOf(S.st, c))} ${verb(c, "is", "are")} on the trail`),
-      c.length < G.MAX_CREW ? h("button", { class: "ghost", onclick: () => post({ type: "text", text: "Join my Stroll Patrol trail! Tap the bubble above to pick a cat." }) }, "Invite the chat to join") : null,
-      sent("trailhead", "Sent. Friends join by tapping the bubble."),
-      h("div", { class: "card" }, h("b", {}, "The week"), h("p", { class: "sub", style: "margin:6px 0 0" }, "Mon to Wed: one light question. Thu: a photo bounty. Fri: pick where we go. Sat: campfire. Sun: the postcard.")));
+  function inviteResult({ key, sent, composed }) {
+    if (!S.invite || key !== S.invite.key || !S.st || S.invite.crew !== S.st.c) return;
+    S.invite.state = sent ? "sent" : composed ? "draft" : "failed";
+    render();
   }
 
-  // A friend's line on a step's card, marked late when it came in from the catch-up.
+  function inviteStatus() {
+    const state = S.invite?.state;
+    if (!state || S.invite.crew !== S.st.c) return null;
+    const alone = G.crew(S.st).length === 1;
+    const copy = {
+      sending: "Sending to the chat…",
+      sent: alone ? "Invite sent. Friends tap the message to join." : "You’re in! Your crew can see your cat.",
+      draft: "Tap the send arrow in Messages to finish.",
+      failed: "Your update didn’t send. Your trail is saved here.",
+    };
+    return h("div", { class: "inviteStatus", role: "status" }, copy[state],
+      state === "failed" ? h("button", { class: "ghost", onclick: () => send(S.st, "trailhead") }, "Try sending again") : null);
+  }
+
+  function trailhead() {
+    const crew = G.crew(S.st);
+    const thu = firstDayToday();
+    const first = shortDate(G.firstSunday(S.st.k));
+    const tomorrow = G.beatOn(S.st.k, G.addDays(S.today, 1)).beat;
+    const next = { bounty: "share a photo", fork: "vote on a destination", campfire: "pick a campfire question", trail: "answer a quick question" }[tomorrow];
+    return h("section", { class: "kickoff" },
+      welcomeScene(crewCats(S.st)),
+      h("h2", {}, crew.length === 1 ? "Your trail is ready" : "Your crew is here"),
+      faces(crew, joinNames(namesOf(S.st, crew))),
+      inviteStatus(),
+      thu ? firstBountyCard() : null,
+      h("div", { class: "card nextstop" },
+        h("b", {}, thu ? "Next up tomorrow" : "The trail opens tomorrow"),
+        h("p", {}, `Tap the latest Stroll Patrol message to ${next}. Your first postcard opens ${first}.`)),
+      h("details", { class: "guide" }, h("summary", {}, "What happens this week?"), weekGuide(),
+        crew.length < G.MAX_CREW && !["sending", "failed"].includes(S.invite?.state)
+          ? h("button", { class: "ghost", onclick: () => send(S.st, "trailhead") }, "Send another invite") : null));
+  }
+
   function lineOf(pid, week, key, text) {
     return h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, pid) + ": "), text, G.isLate(S.st, pid, week, key) ? h("span", { class: "late" }, "late") : null);
   }
@@ -1002,7 +1068,7 @@
     });
   }
 
-  const api = { cardResult, load: (opts) => track(load(opts)), _settled: settled, setMode, view, joinNames, bubbleFor, voice, tester, _state: S };
+  const api = { inviteResult, cardResult, load: (opts) => track(load(opts)), _settled: settled, setMode, view, joinNames, bubbleFor, voice, tester, _state: S };
   root.SP_APP = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

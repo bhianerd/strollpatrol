@@ -8,8 +8,8 @@ Stroll Patrol as a game a friend group plays inside their iMessage chat. Plan ag
 - `core/`: the rules (`game.js`), the words and places (`content.js`) and the bubble link format (`codec.js`). Pure JavaScript, tested in Node on every PR.
 
 ## What friends see
-1. Someone taps Start a crew in the iMessage drawer. One bubble lands in the chat.
-2. Each friend taps it, picks a cat nobody else has, and seals a Trailhead guess or skips (a skipped or late guess can be sealed from any day's card until that month's reveal; each month has its own).
+1. Open Stroll Patrol in a Messages chat. Keep the suggested cat or pick another, add an optional name, then tap **Send invite to this chat**.
+2. Friends tap the invitation and choose **Join & notify the chat**. Up to four people can join. The first screen after joining shows what comes next. Predictions are available after joining and can be sealed until that month’s reveal.
 3. Each day, the first person to open the app posts that day's card: trail card (Mon to Wed), Thursday bounty (a photo goes into the chat as a normal photo), Friday fork (picks Sunday's place), Saturday Campfire (three questions, gentle to deep, or sit out unseen), Sunday postcard.
 4. Each card is one bubble that updates in place, showing faces of who joined in, never who's missing.
 

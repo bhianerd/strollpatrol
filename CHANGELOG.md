@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.4 (build 26)
+
+What to Test:
+
+- Start a trail in Messages. Try changing the cat on the postcard preview or sending with the suggested cat and no name.
+- Tap the invitation on another phone. Join in one step, check the next activity and first postcard date, and try a prediction after joining.
+- If Messages opens a draft, tap the send arrow. Check that a failed invite offers a retry.
+
 ## 1.0.3 (build 25)
 
 What to Test:
