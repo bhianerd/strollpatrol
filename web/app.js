@@ -469,15 +469,20 @@
 
   function sent(beat, text) { return S.sent === beat ? h("div", { class: "done" }, text) : null; }
 
+  function checkInText(st, week, answer) {
+    const original = G.trailQuestion(st, week, answer);
+    return original === G.trailQuestion(st, week) ? answer.t : original + " " + answer.t;
+  }
+
   function trail() {
     const { week } = beatNow(); const [tag, cls] = weekTag(week);
-    const q = C.TRAIL_QS[(week - 1) % C.TRAIL_QS.length];
+    const q = G.trailQuestion(S.st, week);
     const done = G.who(S.st, week, "t");
     const mineT = mineWeek(week).t;
     const inp = h("input", { type: "text", maxLength: 60, value: S.draft.t || "", placeholder: "A word or a line", oninput: (e) => { S.draft.t = e.target.value; } });
     return h("section", {},
       hero("capy-postcard-svg.png", "On the trail", q, tag, cls),
-      h("div", {}, done.map((p) => lineOf(p, week, "t", (S.st.p[p].w || {})[week].t))),
+      h("div", {}, done.map((p) => lineOf(p, week, "t", checkInText(S.st, week, S.st.p[p].w[week])))),
       mineT ? sent("trail", "Sent to the chat.") || h("div", { class: "done" }, "You're checked in for this week.")
         : h("div", {}, h("label", { class: "fld" }, "Your answer", inp),
           h("button", { class: "primary", onclick: () => { if (inp.value.trim()) send(G.trailWord(S.st, S.me, week, inp.value), "trail"); } }, "Check in")));
@@ -797,7 +802,7 @@
     return h("div", { class: "card pweek" },
       h("div", { class: "pwh" }, h("b", {}, `Week ${w}`), w === now ? h("span", { class: "tag" }, "This week") : null),
       firstDay,
-      day("Check-in", checkFirst, G.addDays(sunday, -4), [h("p", { class: "fine", style: "text-align:left" }, C.TRAIL_QS[(w - 1) % C.TRAIL_QS.length]), ...linesFor("t")], "trail", inDays(w === 1 ? st.k : checkFirst, G.addDays(sunday, -4))),
+      day("Check-in", checkFirst, G.addDays(sunday, -4), [h("p", { class: "fine", style: "text-align:left" }, G.trailQuestion(st, w)), ...linesFor("t", (x) => checkInText(st, w, x))], "trail", inDays(w === 1 ? st.k : checkFirst, G.addDays(sunday, -4))),
       day("Photo bounty", G.addDays(sunday, -3), G.addDays(sunday, -3), linesFor("b"), "bounty", inDays(G.addDays(sunday, -3), G.addDays(sunday, -3))),
       day("Fork in the trail", G.addDays(sunday, -2), G.addDays(sunday, -2),
         [...linesFor("f", (x) => `picked ${pl[x.f] ? pl[x.f].name : "a way"}`), ...a.filter((x) => x.u).map((x) => lineOf(x.pid, w, "f", x.u))], "fork", inDays(G.addDays(sunday, -2), G.addDays(sunday, -2))),

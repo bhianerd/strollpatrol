@@ -153,7 +153,27 @@
     if (!dares(st, month).some((x) => x.pid === pid)) throw new Error("no dare");
     e.dx = e.dx || {}; e.dx[month] = 1;
   });
-  const trailWord = (st, pid, week, word) => edit(st, pid, (e) => { wk(e, week).t = clean(word, 60); });
+  // A crew shares one shuffle across devices. A stored answer fixes the week's
+  // question, including pre-update answers which have no question number.
+  function trailIndex(st, week) {
+    const answered = answers(st, week).filter((x) => x.t);
+    if (answered.length) return answered.find((x) => C.TRAIL_QS[x.tq])?.tq ?? -1;
+    const order = C.TRAIL_QS.map((_, i) => i);
+    for (let i = order.length - 1; i > 0; i--) {
+      const j = hash(st.c + ".checkin." + i) % (i + 1);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    return order[(week - 1) % order.length];
+  }
+  function trailQuestion(st, week, answer) {
+    const index = answer ? answer.tq : trailIndex(st, week);
+    return C.TRAIL_QS[index] || C.ORIGINAL_QS[(week - 1) % C.ORIGINAL_QS.length];
+  }
+  const trailWord = (st, pid, week, word) => edit(st, pid, (e) => {
+    const entry = wk(e, week), index = trailIndex(st, week);
+    entry.t = clean(word, 60);
+    if (index >= 0) entry.tq = index;
+  });
   const bounty = (st, pid, week, word) => edit(st, pid, (e) => { wk(e, week).b = clean(word, C.BOUNTY.limit) || "📷"; });
   const firstBounty = (st, pid, word) => {
     if (!firstDayBounty(st.k)) throw new Error("no first-day bounty");
@@ -421,7 +441,7 @@
 
   const api = {
     MAX_CREW, beatOn, isRevealWeek, firstDayBounty, firstBounty, monthOf, revealWeekOf, guessWindow, guessOf, firstSunday, addDays, daysBetween, weekday, forkPlaces, placeOrder,
-    newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, binder, claim, cardNo, stampedIn, trailWord, bounty, vote, uphill, late, isLate, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
+    newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, binder, claim, cardNo, stampedIn, trailQuestion, trailWord, bounty, vote, uphill, late, isLate, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
     pids, crew, nameOf, who, sealed, freeCats, answers, forkResult, postcard, merge, trim, hash, me,
   };
   root.SP_GAME = api;

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.2 (build 24)
+
+What to Test:
+
+- Try a weekly check-in with friends. Each trail gets its own order of 100 questions about making plans, sharing stories and helping each other out. Compare the question across phones on this build and check older answers in trail history.
+
 ## 1.0.1 (build 23)
 
 What to Test:

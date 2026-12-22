@@ -468,3 +468,21 @@ test("a Thursday kickoff gets that day's bounty in its own slot, and it stamps w
   const wed = G.newCrew({ crewId: "wed12345", today: "2026-12-16", host: "p1", cat: 1, name: "Sam" });
   assert.throws(() => G.firstBounty(wed, "p1", "x"), /no first-day bounty/);
 });
+
+test("check-ins rotate through 100 shared prompts in a crew-specific order", async () => {
+  const st = crew3();
+  const cycle = (s) => Array.from({ length: 100 }, (_, i) => G.trailQuestion(s, i + 1));
+  assert.equal(C.TRAIL_QS.length, 100);
+  assert.equal(new Set(cycle(st)).size, 100);
+  assert.deepEqual(cycle(st), cycle(await X.decode(await X.encode(st))));
+  assert.notDeepEqual(cycle(st), cycle({ ...st, c: "another-crew" }));
+  assert.equal(G.trailQuestion(st, 101), G.trailQuestion(st, 1));
+  const saved = G.trailWord(st, "p1", 5, "Saturday!");
+  const old = await X.decode(await X.encode(saved));
+  delete old.p.p1.w[5].tq;
+  assert.equal(G.trailQuestion(old, 5), "What made you laugh this week?");
+  assert.equal(G.trailQuestion(G.trailWord(old, "p2", 5, "a cat"), 5), C.ORIGINAL_QS[0]);
+  const mixed = G.merge(saved, G.trailWord(old, "p2", 5, "a cat"));
+  assert.equal(G.trailQuestion(mixed, 5), G.trailQuestion(st, 5));
+  assert.equal(G.trailQuestion(mixed, 5, mixed.p.p2.w[5]), C.ORIGINAL_QS[0]);
+});
