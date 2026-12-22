@@ -673,7 +673,7 @@
     return dealt(c.r, {
       cls: c.r, title: c.t, no: "#" + c.n, art: `card-${c.n}${x.alt ? "b" : ""}`, icon: c.i, star: !!x.alt,
       pill: `${c.i} ${c.m === "remote" ? "Remote" : "In person"}`, tier: x.alt ? "★ Alt art" : C.RARITY[c.r],
-      joke: c.j, owe: x.owed ? G.lineFor(x, S.me) : C.owes("A friend", "you", c.o), foot: `Stroll Patrol · ${c.n} / ${C.CARDS.length}`,
+      joke: c.j, owe: x.owed ? G.lineFor(x, S.me) : C.owes("A friend", "you", c.o), foot: `${c.kind} · ${c.n} / ${C.CARDS.length}`,
     }, o, c.n);
   }
 
@@ -698,6 +698,25 @@
   }
   // The binder: 50 numbered slots. Cards you've won in color (a repeat shows x2), the rest as a "?" in
   // their rarity's color. Tap a card to see it big.
+  // A draft is not a send receipt. Keep manual play counts out of shared trail links.
+  const plays = new Map();
+  function playControls(card, copies) {
+    const key = JSON.stringify(["sp.play", S.st.c, S.me, card.n]);
+    let used = plays.get(key) || 0;
+    try { used = Number(root.localStorage.getItem(key)) || used; } catch (_) { /* session only */ }
+    const mark = (count) => {
+      plays.set(key, count);
+      try { root.localStorage.setItem(key, String(count)); } catch (_) { /* session only */ }
+      render();
+    };
+    const text = card.reply || C.owes("You", "me", card.o) + ". Are you in?";
+    return h("div", {},
+      h("p", { class: "fine" }, card.kind + " · " + Math.max(0, copies - used) + " left · Friends can counter or pass."),
+      used < copies ? h("button", { class: "primary", onclick: () => post({ type: "text", text: card.i + " " + card.t + " · " + text }) }, card.reply ? "Reply with counter" : "Play in Messages") : null,
+      used < copies ? h("button", { class: "ghost", onclick: () => mark(used + 1) }, "Mark played") : null,
+      used ? h("button", { class: "ghost", onclick: () => mark(used - 1) }, "Undo play") : null,
+      h("p", { class: "fine" }, "After sending, mark a copy played on this device. It stays in your binder."));
+  }
   function binderView() {
     const n = binderCounts(); const alt = n.alt || []; const got = n.filter((x) => x > 0).length;
     const tier = (r) => { const all = C.CARDS.filter((c) => c.r === r); return `${C.RARITY[r]} ${all.filter((c) => n[c.n - 1]).length}/${all.length}`; };
@@ -709,6 +728,7 @@
       h("h2", {}, "Your binder"),
       h("p", { class: "sub" }, `${got} of ${C.CARDS.length} cards · ${["c", "r", "l"].map(tier).join(" · ")}${stars ? ` · ★ ${stars} alt art` : ""}`),
       pick ? h("div", { class: "pick" }, pcard({ card: pick.n, alt: pickAlt }),
+        playControls(pick, n[pick.n - 1]),
         h("p", { class: "fine" }, (n[pick.n - 1] > 1 ? `You've won this ${n[pick.n - 1]} times.` : "You've won this once.") + (alt[pick.n - 1] ? ` ${alt[pick.n - 1] > 1 ? `${alt[pick.n - 1]} came` : "One came"} as the alt art.` : "")),
         alt[pick.n - 1] ? h("button", { class: "ghost", onclick: () => { S.draft.alt = !S.draft.alt; render(); } }, pickAlt ? "See the first picture" : "★ See the alt art") : null) : null,
       h("div", { class: "slots" }, C.CARDS.map((c) => {

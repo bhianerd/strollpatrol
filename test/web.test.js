@@ -188,6 +188,15 @@ test("a crew of three plays a whole week, then the week-4 reveal", async () => {
   assert.equal(t.d.querySelector(".binder .slot.have .nm").textContent, kitsCard);
   t.d.querySelector(".binder .slot.have").click(); await tick();
   assert.match(text(t.d), /You've won this once\./);
+  const play = t.d.querySelector(".binder .pick .primary");
+  assert.ok(play);
+  play.click(); await tick();
+  assert.match(text(t.d), /1 left/);
+  await click(t.d, "Mark played");
+  assert.match(text(t.d), /0 left/);
+  assert.equal(t.d.querySelector(".binder .pick .primary"), null);
+  await click(t.d, "Undo play");
+  assert.match(text(t.d), /1 left/);
   await click(t.d, "← Back to today");
   assert.match(text(t.d), new RegExp(`Postcard from ${a}`));
 

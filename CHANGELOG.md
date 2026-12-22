@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1 (build 23)
+
+What to Test:
+
+- Open a collected trail card in your binder. Play a dare, favor, activity or counter in Messages. Tap Send and mark the copy played. Try Undo play and reopen the binder. Friends can always pass.
+- Sunday postcards and monthly prediction rewards still unlock cards the same way.
+
 ## 1.0 (build 22)
 
 What to Test:
