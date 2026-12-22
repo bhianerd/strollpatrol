@@ -35,8 +35,19 @@
   // What actually goes in a bubble: this week and last week; if that's over budget, this week only.
   // Each phone keeps the full history in its own passport, so nothing is lost on the phone that sent it.
   async function encodeForLink(state, week, game) {
-    let token = await encode(game.trim(state, week));
-    if (token.length > BUDGET) token = await encode(game.trim(state, week, 1));
+    // Keep the check-in stamp, never the unshared text or its prompt.
+    const shared = game.trim(state, week);
+    for (const player of Object.values(shared.p)) {
+      for (const row of Object.values(player.w || {})) {
+        if (row.a && !row.ok) {
+          row.a = "Kept on the original device";
+          row.hidden = 1;
+          row.q = 0;
+        }
+      }
+    }
+    let token = await encode(shared);
+    if (token.length > BUDGET) token = await encode(game.trim(shared, week, 1));
     if (token.length > BUDGET) throw new Error("too big for one bubble");
     return token;
   }

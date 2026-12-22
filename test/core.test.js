@@ -160,7 +160,7 @@ test("Sunday postcard: chosen place, only OK'd Campfire lines, week-4 reveal", (
   const pc = G.postcard(st, 1);
   assert.equal(pc.place.id, G.forkPlaces(st.c, 1)[0]);
   assert.deepEqual(pc.lines.map((l) => l.text), ["fixed my sleep schedule"]);
-  assert.equal(pc.lines[0].q, C.CAMPFIRE[0][0]);
+  assert.equal(pc.lines[0].q, G.fireQuestions(st, 1)[0]);
   assert.deepEqual(pc.stamped.sort(), ["p1", "p2"]);
   assert.equal(pc.reveal, null);
   const w4 = G.postcard(st, 4);
@@ -217,7 +217,8 @@ test("a worst-case crew still fits one bubble by dropping last week from the lin
   for (const p of G.crew(st)) {
     st = G.seal(st, p, r(120));
     for (const w of [1, 2]) {
-      st = G.trailWord(st, p, w, r(60)); st = G.bounty(st, p, w, r(24)); st = G.vote(st, p, w, 1);
+      for (const key of ["m", "j", "t"]) st = G.trailWord(st, p, w, r(60), key);
+      st = G.bounty(st, p, w, r(24)); st = G.vote(st, p, w, 1);
       st = G.uphill(st, p, w, r(140)); st = G.campfire(st, p, w, { q: 2, text: r(280), ok: true });
     }
   }
@@ -294,7 +295,8 @@ test("a worst-case crew with two open months of guesses still fits one bubble", 
   for (const p of G.crew(st)) {
     for (const m of [1, 2, 3]) st = G.seal(st, p, r(120), m);
     for (const w of [7, 8]) {
-      st = G.trailWord(st, p, w, r(60)); st = G.bounty(st, p, w, r(24)); st = G.vote(st, p, w, 1);
+      for (const key of ["m", "j", "t"]) st = G.trailWord(st, p, w, r(60), key);
+      st = G.bounty(st, p, w, r(24)); st = G.vote(st, p, w, 1);
       st = G.uphill(st, p, w, r(140)); st = G.campfire(st, p, w, { q: 2, text: r(280), ok: true });
     }
   }
@@ -485,4 +487,30 @@ test("check-ins rotate through 100 shared prompts in a crew-specific order", asy
   const mixed = G.merge(saved, G.trailWord(old, "p2", 5, "a cat"));
   assert.equal(G.trailQuestion(mixed, 5), G.trailQuestion(st, 5));
   assert.equal(G.trailQuestion(mixed, 5, mixed.p.p2.w[5]), C.ORIGINAL_QS[0]);
+});
+
+test("six trail stages, shared prompts, optional depth and legacy postcards", async () => {
+  let st = crew3();
+  const weeks = Array.from({ length: 100 }, (_, i) => i + 1);
+  for (const bank of ["LIGHT", "STORY", "PHOTO", "PERSONAL", "DEEP"]) {
+    assert.equal(new Set(weeks.map((w) => G.prompt(st, w, bank))).size, 100);
+  }
+  for (const week of weeks) {
+    const fire = G.fireQuestions(st, week);
+    assert.notEqual(fire[0], G.prompt(st, week, "LIGHT"));
+    assert.notEqual(fire[1], G.prompt(st, week, "PERSONAL"));
+    assert.ok(C.DEEP.includes(fire[2]));
+  }
+  st = G.trailWord(st, "p1", 1, "fries", "m");
+  st = G.trailWord(st, "p2", 1, "a prank", "j");
+  assert.deepEqual(G.stampedIn(st, 1), ["p1", "p2"]);
+  st = G.campfire(st, "p3", 1, { q: 2, text: "old answer", ok: true });
+  delete st.p.p3.w[1].deep;
+  assert.equal(G.postcard(st, 1).lines[0].q, C.CAMPFIRE[0][2]);
+  st = G.campfire(st, "p1", 1, { q: 2, text: "local answer", ok: false });
+  const link = await X.decode(await X.encodeForLink(st, 1, G));
+  assert.ok(!JSON.stringify(link).includes("local answer"));
+  assert.equal(G.postcard(link, 1).lines.length, 1);
+  assert.equal(G.merge(link, st).p.p1.w[1].a, "local answer");
+  assert.equal(G.merge(st, link).p.p1.w[1].q, 2);
 });

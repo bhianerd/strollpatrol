@@ -83,7 +83,7 @@
 
   // Catch-up: a step of this week whose day has passed and that you haven't done stays open until the
   // week's postcard (Sunday), so forgetting Thursday doesn't lock you out of it.
-  const CATCH = [["trail", "Mon to Wed check-in", "t", 4], ["bounty", "Thursday bounty", "b", 3], ["fork", "Friday vote", "f", 2], ["campfire", "Saturday campfire", "a", 1]];
+  const CATCH = [["mon", "Monday icebreaker", "m", 6], ["tue", "Tuesday story", "j", 5], ["trail", "Wednesday plans", "t", 4], ["bounty", "Thursday bounty", "b", 3], ["fork", "Friday vote", "f", 2], ["campfire", "Saturday campfire", "a", 1]];
   // A Thursday kickoff's own bounty (week 1 only): open from the day after kickoff until week 1's postcard.
   const FIRST = ["bounty0", "First-day bounty", "d"];
   function missed() {
@@ -92,7 +92,7 @@
     if (beat === "trailhead") return [];
     const sunday = G.addDays(G.firstSunday(S.st.k), 7 * (week - 1));
     const my = mineWeek(week);
-    // c[3]: days before Sunday of that step's last day (Wednesday for the check-in).
+    // c[3]: days before Sunday of that step's last day (Monday for the icebreaker).
     const firstOpen = week === 1 && G.firstDayBounty(S.st.k) && S.today > S.st.k && (my.d == null || my.d === "") ? [FIRST] : [];
     return [...firstOpen, ...CATCH.filter((c) => { const last = G.addDays(sunday, -c[3]); return last < S.today && last > S.st.k && (my[c[2]] == null || my[c[2]] === ""); })]
       .map(([beat, label]) => ({ beat, label }));
@@ -184,7 +184,7 @@
       S.pendingCard = next.c + "." + target + ".postcard";
     }
     post({ type: "save", token: full, crew: next.c, pid: S.me });
-    post({ type: "send", token, bubble: bubbleFor(next, target, beat, extra) });
+    post({ type: "send", token, bubble: bubbleFor(next, target, ["mon", "tue"].includes(beat) ? "trail" : beat, extra) });
     if (card) {
       if (root.webkit?.messageHandlers?.sp) render();
       else cardResult({ key: S.pendingCard, sent: true });
@@ -208,11 +208,11 @@
   // What the bubble in the chat shows for each beat.
   const BEAT_ART = { trailhead: "capy-plain.png", trail: "capy-postcard-svg.png", bounty: "react-cat-tux-happy.png", fork: "capy-lantern-svg.png", campfire: "react-capy-plain-sleep.png" };
   function bubbleFor(st, week, beat, extra) {
-    const key = `${st.c}.${week}.${beat}`;
+    const key = `${st.c}.${week}.${beat}${extra?.step ? "_" + extra.step : ""}`;
     const ids = (k) => G.who(st, week, k);
     let caption, sub, image = BEAT_ART[beat];
     if (beat === "trailhead") { const c = G.crew(st); caption = "Stroll Patrol"; sub = `${joinNames(namesOf(st, c))} ${verb(c, "is", "are")} on the trail`; }
-    else if (beat === "trail") { const d = ids("t"); caption = "On the trail"; sub = `${joinNames(namesOf(st, d))} checked in`; }
+    else if (beat === "trail") { const d = ids(extra?.step || "t"); caption = "On the trail"; sub = `${joinNames(namesOf(st, d))} checked in`; }
     else if (beat === "bounty") { const d = ids("b"); caption = C.BOUNTY.title; sub = `${joinNames(namesOf(st, d))} found something`; }
     else if (beat === "bounty0") { const d = ids("d"); caption = C.BOUNTY.title; sub = `${joinNames(namesOf(st, d))} found something on day one`; image = BEAT_ART.bounty; }
     else if (beat === "fork") {
@@ -234,7 +234,8 @@
   function view() {
     if (!S.st) return "start";
     if (!inCrew()) return Object.keys(S.st.p).length >= G.MAX_CREW ? "full" : "join";
-    return catching() || beatNow().beat;
+    const step = catching() || beatNow().beat;
+    return ["mon", "tue"].includes(step) ? "trail" : step;
   }
 
   // ---------- screens ----------
@@ -294,7 +295,7 @@
       h("button", { class: "primary", style: "width:auto;padding:10px 16px;margin:0", onclick: () => post({ type: "expand" }) }, "Open"));
     const v = view();
     const T = { start: ["Start a Stroll Patrol", "A week-long trail for your friends"], join: ["Join the trail", "Pick your cat"], full: ["This trail is full", "Four is the most"],
-      trailhead: firstDayToday() ? ["Trailhead", "It's Thursday: the bounty's open"] : ["Trailhead", "The trail opens tomorrow"], bounty0: ["First-day bounty", "What's in front of you?"], trail: ["On the trail", "One quick question"], bounty: ["Thursday bounty", "What's in front of you?"],
+      trailhead: firstDayToday() ? ["Trailhead", "It's Thursday: the bounty's open"] : ["Trailhead", "The trail opens tomorrow"], bounty0: ["First-day bounty", "What's in front of you?"], trail: ["On the trail", "One quick question"], bounty: ["Thursday bounty", "A photo from your day"],
       fork: ["Friday fork", "Pick where the postcard happens"], campfire: ["Campfire", "One question, if you want"], postcard: ["Sunday postcard", "This week, all together"] }[v];
     return h("div", { class: "peek" }, img(v === "postcard" ? G.postcard(S.st, beatNow().week).place.art : BEAT_ART[v] || "capy-plain.png", "", ""),
       h("div", { style: "flex:1" }, h("b", {}, T[0]), h("span", {}, T[1])),
@@ -476,16 +477,23 @@
 
   function trail() {
     const { week } = beatNow(); const [tag, cls] = weekTag(week);
-    const q = G.trailQuestion(S.st, week);
-    const done = G.who(S.st, week, "t");
-    const mineT = mineWeek(week).t;
+    const step = catching() || ({ 2: "tue", 3: "trail" }[G.weekday(S.today)] || "mon");
+    const [key, title, q] = {
+      mon: ["m", "Trailhead · Icebreaker", G.prompt(S.st, week, "LIGHT")],
+      tue: ["j", "First steps · Story time", G.prompt(S.st, week, "STORY")],
+      trail: ["t", "Into the woods · Make plans", G.trailQuestion(S.st, week)],
+    }[step];
+    const done = G.who(S.st, week, key);
     const inp = h("input", { type: "text", maxLength: 60, value: S.draft.t || "", placeholder: "A word or a line", oninput: (e) => { S.draft.t = e.target.value; } });
     return h("section", {},
-      hero("capy-postcard-svg.png", "On the trail", q, tag, cls),
-      h("div", {}, done.map((p) => lineOf(p, week, "t", checkInText(S.st, week, S.st.p[p].w[week])))),
-      mineT ? sent("trail", "Sent to the chat.") || h("div", { class: "done" }, "You're checked in for this week.")
+      hero("capy-postcard-svg.png", title, q, tag, cls),
+      h("div", {}, done.map((p) => {
+        const answer = S.st.p[p].w[week];
+        return lineOf(p, week, key, key === "t" ? checkInText(S.st, week, answer) : answer[key]);
+      })),
+      mineWeek(week)[key] ? sent(step, "Sent to the chat.") || h("div", { class: "done" }, "Checked in. See you at the next stop!")
         : h("div", {}, h("label", { class: "fld" }, "Your answer", inp),
-          h("button", { class: "primary", onclick: () => { if (inp.value.trim()) send(G.trailWord(S.st, S.me, week, inp.value), "trail"); } }, "Check in")));
+          h("button", { class: "primary", onclick: () => { if (inp.value.trim()) send(G.trailWord(S.st, S.me, week, inp.value, key), step, { step: key }); } }, "Check in")));
   }
 
   function bounty() {
@@ -494,7 +502,7 @@
     const d = S.draft;
     const word = h("input", { type: "text", maxLength: C.BOUNTY.limit, value: d.b || "", placeholder: "One word for your week", oninput: (e) => { d.b = e.target.value; } });
     return h("section", {},
-      hero("react-cat-tux-happy.png", C.BOUNTY.title, C.BOUNTY.ask, tag, cls),
+      hero("react-cat-tux-happy.png", C.BOUNTY.title, G.prompt(S.st, week, "PHOTO") + " Add a word about it.", tag, cls),
       faces(done, `${joinNames(namesOf(S.st, done))} found something`),
       h("div", {}, done.map((p) => lineOf(p, week, "b", (S.st.p[p].w || {})[week].b))),
       my ? sent("bounty", "Sent. Your photo goes in the chat as its own message.") || h("div", { class: "done" }, "Your bounty is in.")
@@ -539,14 +547,14 @@
       votes,
       my.f == null ? h("p", { class: "fine" }, "A tie gets settled by a coin the whole crew shares.") : null,
       h("div", {}, ups.map((p) => lineOf(p, week, "f", (S.st.p[p].w || {})[week].u))),
-      my.f != null && !my.u ? h("div", { class: "card" }, h("p", { class: "sub" }, C.FORK.uphill), up,
+      my.f != null && !my.u ? h("div", { class: "card" }, h("p", { class: "sub" }, "The climb · " + G.prompt(S.st, week, "PERSONAL")), up,
         h("button", { class: "primary", onclick: () => { if (up.value.trim()) send(G.uphill(S.st, S.me, week, up.value), "fork"); } }, "Add it")) : null,
       sent("fork", "Your pick is in the chat."));
   }
 
   function campfire() {
     const { week } = beatNow(); const [tag, cls] = weekTag(week);
-    const qs = C.CAMPFIRE[(week - 1) % C.CAMPFIRE.length];
+    const qs = G.fireQuestions(S.st, week, mineWeek(week));
     const my = mineWeek(week); const d = S.draft;
     if (d.q == null) d.q = 0;
     const done = G.who(S.st, week, "a");
@@ -560,11 +568,11 @@
     return h("section", {},
       hero("react-capy-plain-sleep.png", "Campfire", "Pick one. Answer as much or as little as you like.", tag, cls),
       faces(done, `${joinNames(namesOf(S.st, done))} sat by the fire`),
-      h("div", { class: "chips col" }, qs.map((q, i) => h("button", { class: d.q === i ? "sel" : "", onclick: () => { d.q = i; render(); } }, q))),
+      h("div", { class: "chips col" }, qs.map((q, i) => h("button", { class: d.q === i ? "sel" : "", onclick: () => { if (i !== d.q) d.ok = i !== 2; d.q = i; render(); } }, ["Light", "Personal", "Vulnerable"][i] + " · " + q))),
       ta, counted(ta, C.CAMPFIRE_LIMIT),
-      h("label", { class: "opt" }, ok, h("span", {}, "OK to put this on Sunday's postcard")),
+      h("label", { class: "opt" }, ok, h("span", {}, "Share my answer with the crew on Sunday’s postcard")),
       h("button", { class: "primary", onclick: () => { if (ta.value.trim()) send(G.campfire(S.st, S.me, week, { q: d.q, text: ta.value, ok: ok.checked }), "campfire"); } }, "Add to the fire"),
-      h("p", { class: "fine" }, "Not tonight? That's fine. Nobody sees who sat out."));
+      h("p", { class: "fine" }, "Leave unchecked to keep the answer on this device. You can also skip today."));
   }
 
   function postcard() {
@@ -802,12 +810,17 @@
     return h("div", { class: "card pweek" },
       h("div", { class: "pwh" }, h("b", {}, `Week ${w}`), w === now ? h("span", { class: "tag" }, "This week") : null),
       firstDay,
-      day("Check-in", checkFirst, G.addDays(sunday, -4), [h("p", { class: "fine", style: "text-align:left" }, G.trailQuestion(st, w)), ...linesFor("t", (x) => checkInText(st, w, x))], "trail", inDays(w === 1 ? st.k : checkFirst, G.addDays(sunday, -4))),
-      day("Photo bounty", G.addDays(sunday, -3), G.addDays(sunday, -3), linesFor("b"), "bounty", inDays(G.addDays(sunday, -3), G.addDays(sunday, -3))),
+      ...[["Monday icebreaker", 6, "m", "mon", "LIGHT"], ["Tuesday story", 5, "j", "tue", "STORY"], ["Wednesday plans", 4, "t", "trail", null]].map(([title, back, key, id, bank]) => {
+        const date = G.addDays(sunday, -back);
+        const start = key === "m" && checkFirst < date ? checkFirst : date;
+        const q = bank ? G.prompt(st, w, bank) : G.trailQuestion(st, w);
+        return day(title, start, date, [h("p", { class: "fine" }, q), ...linesFor(key, key === "t" ? (x) => checkInText(st, w, x) : null)], id, inDays(start, date));
+      }),
+      day("Photo bounty", G.addDays(sunday, -3), G.addDays(sunday, -3), [a.some((x) => x.photo) ? h("p", { class: "fine" }, G.prompt(st, w, "PHOTO")) : null, ...linesFor("b")], "bounty", inDays(G.addDays(sunday, -3), G.addDays(sunday, -3))),
       day("Fork in the trail", G.addDays(sunday, -2), G.addDays(sunday, -2),
-        [...linesFor("f", (x) => `picked ${pl[x.f] ? pl[x.f].name : "a way"}`), ...a.filter((x) => x.u).map((x) => lineOf(x.pid, w, "f", x.u))], "fork", inDays(G.addDays(sunday, -2), G.addDays(sunday, -2))),
+        [...linesFor("f", (x) => `picked ${pl[x.f] ? pl[x.f].name : "a way"}`), ...a.filter((x) => x.u).map((x) => lineOf(x.pid, w, "f", (x.personal ? G.prompt(st, w, "PERSONAL") : C.FORK.uphill) + " " + x.u))], "fork", inDays(G.addDays(sunday, -2), G.addDays(sunday, -2))),
       day("Campfire", sat, sat,
-        out ? [...pc.lines.map((l) => lineOf(l.pid, w, "a", l.text)), mineA.a && !mineA.ok ? h("p", { class: "fine", style: "text-align:left" }, `Yours, just for you: ${mineA.a}`) : null]
+        out ? [...pc.lines.map((l) => lineOf(l.pid, w, "a", l.q + " " + l.text)), mineA.a && !mineA.ok ? h("p", { class: "fine", style: "text-align:left" }, `Yours, just for you: ${mineA.a}`) : null]
           : [faces(G.who(st, w, "a"), `${joinNames(namesOf(st, G.who(st, w, "a")))} sat by the fire`), mineA.a ? lineOf(S.me, w, "a", mineA.a) : null], "campfire", inDays(sat, sat)),
       day("Postcard", sunday, sunday, out ? [
         h("p", { class: "fine", style: "text-align:left" }, `Postcard from ${pc.place.name}.`),

@@ -155,6 +155,15 @@
   });
   // A crew shares one shuffle across devices. A stored answer fixes the week's
   // question, including pre-update answers which have no question number.
+  // Every stage has a stable 100-week cycle. Offsets keep the optional
+  // campfire choices away from Monday and Friday of the same week.
+  function prompt(st, week, bank, offset = 0) {
+    return C[bank][(hash(st.c + "." + bank) % 100 + (week - 1) * 37 + offset) % 100];
+  }
+  function fireQuestions(st, week, answer) {
+    if (answer?.a && !answer.deep) return C.CAMPFIRE[(week - 1) % C.CAMPFIRE.length];
+    return [prompt(st, week, "LIGHT", 50), prompt(st, week, "PERSONAL", 50), prompt(st, week, "DEEP")];
+  }
   function trailIndex(st, week) {
     const answered = answers(st, week).filter((x) => x.t);
     if (answered.length) return answered.find((x) => C.TRAIL_QS[x.tq])?.tq ?? -1;
@@ -169,12 +178,16 @@
     const index = answer ? answer.tq : trailIndex(st, week);
     return C.TRAIL_QS[index] || C.ORIGINAL_QS[(week - 1) % C.ORIGINAL_QS.length];
   }
-  const trailWord = (st, pid, week, word) => edit(st, pid, (e) => {
+  const trailWord = (st, pid, week, word, key = "t") => edit(st, pid, (e) => {
+    if (key === "m" || key === "j") {
+      wk(e, week)[key] = clean(word, 60);
+      return;
+    }
     const entry = wk(e, week), index = trailIndex(st, week);
     entry.t = clean(word, 60);
     if (index >= 0) entry.tq = index;
   });
-  const bounty = (st, pid, week, word) => edit(st, pid, (e) => { wk(e, week).b = clean(word, C.BOUNTY.limit) || "📷"; });
+  const bounty = (st, pid, week, word) => edit(st, pid, (e) => { wk(e, week).photo = 1; wk(e, week).b = clean(word, C.BOUNTY.limit) || "📷"; });
   const firstBounty = (st, pid, word) => {
     if (!firstDayBounty(st.k)) throw new Error("no first-day bounty");
     return edit(st, pid, (e) => { wk(e, 1).d = clean(word, C.BOUNTY.limit) || "📷"; });
@@ -183,10 +196,10 @@
   // A step answered on a later day, from the catch-up: marked late on its line and in the look-back.
   const late = (st, pid, week, key) => edit(st, pid, (e) => { const w = wk(e, week); if (!(w.l || "").includes(key)) w.l = (w.l || "") + key; });
   const isLate = (st, pid, week, key) => ((((st.p[pid] || {}).w || {})[week] || {}).l || "").includes(key);
-  const uphill = (st, pid, week, line) => edit(st, pid, (e) => { wk(e, week).u = clean(line, C.FORK.limit); });
+  const uphill = (st, pid, week, line) => edit(st, pid, (e) => { wk(e, week).personal = 1; wk(e, week).u = clean(line, C.FORK.limit); });
   function campfire(st, pid, week, { q, text, ok }) {
     if (![0, 1, 2].includes(q)) throw new Error("bad question");
-    return edit(st, pid, (e) => { const w = wk(e, week); w.q = q; w.a = clean(text, C.CAMPFIRE_LIMIT); w.ok = ok ? 1 : 0; });
+    return edit(st, pid, (e) => { const w = wk(e, week); w.deep = 1; w.q = q; w.a = clean(text, C.CAMPFIRE_LIMIT); w.ok = ok ? 1 : 0; });
   }
 
   // A guess came true: on its reveal Sunday a friend vouches for someone else's guess (never their own).
@@ -218,7 +231,7 @@
   const lineFor = (x, me) => C.owes(x.giver === me ? "You" : x.giverName, x.pid === me ? "you" : x.name, x.owed);
 
   // Who stamped a week (did anything on the trail that week): the same "Stamped by" as the postcard.
-  const STAMPS = ["t", "b", "d", "f", "a"];
+  const STAMPS = ["m", "j", "t", "b", "d", "f", "a"];
   const stamped = (x) => STAMPS.some((k) => x[k] != null && x[k] !== "") || !!(x.v && Object.keys(x.v).length);
   const stampedIn = (st, week) => answers(st, week).filter(stamped).map((x) => x.pid);
 
@@ -381,7 +394,7 @@
     const fr = forkResult(st, week);
     const place = C.PLACES.find((p) => p.id === fr.place);
     const a = answers(st, week);
-    const lines = a.filter((x) => x.a && x.ok).map((x) => ({ pid: x.pid, name: nameOf(st, x.pid), q: C.CAMPFIRE[(week - 1) % C.CAMPFIRE.length][x.q], text: x.a }));
+    const lines = a.filter((x) => x.a && x.ok).map((x) => ({ pid: x.pid, name: nameOf(st, x.pid), q: fireQuestions(st, week, x)[x.q], text: x.a }));
     const stampedBy = a.filter(stamped).map((x) => x.pid);
     const m = monthOf(week);
     // The reveal goes person by person: the guesses about each friend, then any single guess an older build sealed.
@@ -410,6 +423,15 @@
       // A bubble only carries the last KEEP_WEEKS weeks. Weeks the newer copy no longer carries come from
       // the older one (nobody ever takes back a whole week), so each phone keeps the trail for the look-back.
       if (lose && lose.w) Object.keys(lose.w).forEach((wk) => { if (!e.w || !(wk in e.w)) { e.w = e.w || {}; e.w[wk] = JSON.parse(JSON.stringify(lose.w[wk])); } });
+      // A returned bubble may tie or outrank the local copy by sequence.
+      for (const [wk, row] of Object.entries(e.w || {})) {
+        const saved = lose?.w?.[wk];
+        if (row.hidden && saved?.a && !saved.ok && !saved.hidden) {
+          row.a = saved.a;
+          row.q = saved.q;
+          delete row.hidden;
+        }
+      }
       out.p[pid] = e;
     });
     return out;
@@ -441,7 +463,7 @@
 
   const api = {
     MAX_CREW, beatOn, isRevealWeek, firstDayBounty, firstBounty, monthOf, revealWeekOf, guessWindow, guessOf, firstSunday, addDays, daysBetween, weekday, forkPlaces, placeOrder,
-    newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, binder, claim, cardNo, stampedIn, trailQuestion, trailWord, bounty, vote, uphill, late, isLate, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
+    newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, binder, claim, cardNo, stampedIn, prompt, fireQuestions, trailQuestion, trailWord, bounty, vote, uphill, late, isLate, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
     pids, crew, nameOf, who, sealed, freeCats, answers, forkResult, postcard, merge, trim, hash, me,
   };
   root.SP_GAME = api;

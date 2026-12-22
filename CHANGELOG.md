@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3 (build 25)
+
+What to Test:
+
+- Try Monday’s icebreaker, Tuesday’s story and Wednesday’s group plans. Missed a day? Catch up before the postcard. Thursday has a photo prompt and Friday has an optional personal question after voting.
+- Pick Light, Personal or Vulnerable on Saturday. Check the sharing choice and Sunday postcard. Each stage rotates through 100 prompts.
+
 ## 1.0.2 (build 24)
 
 What to Test:

@@ -146,7 +146,7 @@ test("a crew of three plays a whole week, then the week-4 reveal", async () => {
   await seat(t, 1);
   await click(t.d, t.d.querySelectorAll(".chips button")[2].textContent);
   await type(t.w, t.d.querySelector("textarea"), "PRIVATE LINE");
-  t.d.querySelector(".opt input").click();
+  assert.equal(t.d.querySelector(".opt input").checked, false, "vulnerable answers default to staying on the device");
   await click(t.d, "Add to the fire");
   await seat(t, 2);
   assert.match(text(t.d), /Sam and Lee sat by the fire/);
@@ -262,7 +262,7 @@ test("opening a bubble from another phone merges with this phone's copy", async 
   const newest = P.chat;
   await t.w.SP_APP.load({ token: newest, saved: P.saved.seat0002, me: "seat0002", today: "2026-12-14" });
   const st = t.w.SP_APP._state.st;
-  assert.strictEqual(st.p.seat0001.w[1].t, "one");
+  assert.strictEqual(st.p.seat0001.w[1].m, "one");
   assert.strictEqual(st.p.seat0002.n, "Lee");
   assert.strictEqual(t.w.SP_APP.view(), "trail");
 });
@@ -280,7 +280,7 @@ test("a missed day stays open until Sunday's postcard (catch-up)", async () => {
   await nextDay(t); // Friday: Mo missed Thursday's bounty, and Monday's check-in
   await seat(t, 1);
   assert.match(text(t.d), /Missed a day this week\?/);
-  assert.match(text(t.d), /Mon to Wed check-in/);
+  assert.match(text(t.d), /Monday icebreaker/);
   await click(t.d, "Thursday bounty");
   assert.match(text(t.d), /← Back to today/);
   await type(t.w, t.d.querySelector("input[placeholder='One word for your week']"), "coffee");
@@ -349,8 +349,24 @@ test("nothing is offered as missed before its day has passed", async () => {
   await join(t, 0, "Orange cat", "Sam");
   await nextDay(t, 2); // Tuesday
   await seat(t, 0);
-  assert.doesNotMatch(text(t.d), /Missed a day this week\?/);
-  await nextDay(t, 6); // the next Monday: last week's missed days are closed
+  assert.match(text(t.d), /Monday icebreaker/);
+  assert.doesNotMatch(text(t.d), /Tuesday story|Wednesday plans/);
+  await click(t.d, "Monday icebreaker");
+  await type(t.w, t.d.querySelector("input[type=text]"), "potatoes");
+  await click(t.d, "Check in");
+  await click(t.d, "← Back to today");
+  assert.match(text(t.d), /First steps/);
+  await type(t.w, t.d.querySelector("input[type=text]"), "school trip");
+  await click(t.d, "Check in");
+  await nextDay(t);
+  await seat(t, 0);
+  assert.match(text(t.d), /Into the woods/);
+  await type(t.w, t.d.querySelector("input[type=text]"), "coffee on Friday");
+  await click(t.d, "Check in");
+  const row = t.w.SP_APP._state.st.p.seat0001.w[1];
+  assert.deepEqual([row.m, row.j, row.t], ["potatoes", "school trip", "coffee on Friday"]);
+  assert.ok(row.l.includes("m"));
+  await nextDay(t, 5); // the next Monday: last week's missed days are closed
   await seat(t, 0);
   assert.doesNotMatch(text(t.d), /Missed a day this week\?/);
 });
