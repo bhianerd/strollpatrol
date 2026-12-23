@@ -35,6 +35,10 @@ on:
         description: Only read the state of the build in native/project.yml (processing, What to Test, Friends, beta review); changes nothing
         type: boolean
         default: false
+      sign_check:
+        description: Archive and sign as an upload would, list the account's certificates, and upload nothing
+        type: boolean
+        default: false
   pull_request:
     paths: [".github/workflows/cloud-mac.yml", "native/scripts/ci/**"]
 
@@ -99,7 +103,7 @@ jobs:
     name: Archive and upload to TestFlight
     needs: sim
     # Runs after a passing playthrough, or alone when run is "none". Never on pull requests.
-    if: always() && github.event_name == 'workflow_dispatch' && inputs.upload && !inputs.steps_only && !inputs.status_only && (needs.sim.result == 'success' || needs.sim.result == 'skipped')
+    if: always() && github.event_name == 'workflow_dispatch' && (inputs.upload || inputs.sign_check) && !inputs.steps_only && !inputs.status_only && (needs.sim.result == 'success' || needs.sim.result == 'skipped')
     runs-on: xcode-27   # newest Xcode and iOS SDK, which App Store Connect asks for
     timeout-minutes: 40
     outputs:
@@ -122,11 +126,16 @@ jobs:
           test -n "$ASC_KEY_P8" || { echo "::error::Add the repo secret ASC_KEY_P8 first"; exit 1; }
           mkdir -p "$RUNNER_TEMP/keys" && chmod 700 "$RUNNER_TEMP/keys"
           printf '%s\n' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey_HV4UQFXG9B.p8"
+      - name: The account's certificates
+        if: inputs.sign_check
+        env: { ASC_KEY_PATH: "${{ runner.temp }}/keys/AuthKey_HV4UQFXG9B.p8" }
+        run: python3 native/scripts/ci/certs.py
       - name: Archive and upload (native/scripts/archive.sh)
         env:
           ASC_KEY_PATH: ${{ runner.temp }}/keys/AuthKey_HV4UQFXG9B.p8
           TESTER_LOG_KEY: ${{ secrets.TESTER_LOG_KEY }}
-        run: native/scripts/archive.sh
+          SIGN_CHECK: ${{ inputs.sign_check && '--check' || '' }}
+        run: native/scripts/archive.sh $SIGN_CHECK
       - name: Forget the key
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys"
@@ -135,7 +144,7 @@ jobs:
     name: What to Test, Friends group, beta review
     needs: upload
     # always(): a skipped simulator run (run "none") would otherwise skip this job too, even after a good upload.
-    if: always() && github.event_name == 'workflow_dispatch' && (needs.upload.result == 'success' || inputs.steps_only || inputs.status_only)
+    if: always() && github.event_name == 'workflow_dispatch' && ((needs.upload.result == 'success' && !inputs.sign_check) || inputs.steps_only || inputs.status_only)
     runs-on: ubuntu-latest   # waits for Apple's processing on cheap Linux minutes
     timeout-minutes: 60
     permissions:
