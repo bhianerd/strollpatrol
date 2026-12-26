@@ -289,3 +289,10 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **A Thursday kickoff shows that day's bounty on the trailhead.** Abs started a crew on Thursday Dec 17 and asked to "enable the bounties too". The build 6 week stays as it is (kickoff is the trailhead, the lead-in days are quiet, week 1 runs Monday to Sunday); only the kickoff day's own Thursday gets its bounty, under the join and guesses.
 - **Its own slot, `d` in week 1.** Week 1 also has its regular Thursday bounty a week later (`b`), so the first-day word can't share it. `d` stamps week 1 (weekly pull, "Stamped by"), shows on week 1's postcard as "First-day words", has its own late mark, and gets its own day in the look-back.
 - **Catch-up until week 1's postcard,** like any missed step: "First-day bounty" in "Missed a day this week?" from the day after kickoff. Older builds in the same chat ignore `d`, so a friend whose only week 1 stamp is the first-day bounty would miss the pull on an older build's screen.
+
+## 2026-12-23: Cloud uploads sign without a development certificate
+
+- **Problem:** the Dec 17 upload from GitHub failed with "maximum number of certificates". `archive.sh` let Xcode sign the archive, and a fresh cloud Mac has no certificate, so Xcode made a new development one on each run. The account had 10 of them.
+- **Decision:** `archive.sh` builds the archive unsigned, signs it ad hoc with the extension's CloudKit entitlements, and lets the export step sign it with Apple's cloud-managed distribution certificate. No new certificates, and none had to be revoked.
+- **Safety:** before uploading, `archive.sh` exports the signed app to a file and stops unless it's signed for distribution with production CloudKit (voice stamps need it).
+- **Checking it:** run Cloud Mac with **sign_check** ticked. It lists the account's certificates, does everything but the upload, and changes nothing in TestFlight.
