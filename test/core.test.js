@@ -351,8 +351,8 @@ test("prize cards stay in the link through the month after their reveal", () => 
 });
 
 // ---------- the trail deck ----------
-test("the deck: 50 numbered cards, mostly common, each tagged remote or in person, each line saying who owes whom", () => {
-  assert.equal(C.CARDS.length, 50);
+test("the deck: 100 numbered cards, mostly common, each tagged remote or in person, each line saying who owes whom", () => {
+  assert.equal(C.CARDS.length, 100);
   C.CARDS.forEach((c, i) => {
     assert.equal(c.n, i + 1);
     assert.ok(["c", "r", "l"].includes(c.r) && ["remote", "in person"].includes(c.m) && c.i && c.t, c.t);
@@ -384,7 +384,7 @@ test("weekly pulls: one common card for everyone who stamped, the same on every 
   const seen = new Set(); let leg = 0, draws = 0;
   for (let i = 0; i < 400; i++) {
     let s = G.trailWord(Object.assign(crew3(), { c: "crew" + i }), "p1", 1, "x");
-    G.pulls(s, 1).forEach((x) => seen.add(x.card));
+    for (let pack=0;pack<4;pack++) G.pulls(G.choosePack(s,"p1",1,pack), 1).forEach((x) => seen.add(x.card));
     s = G.cameTrue(G.seal(s, "p2", "guess"), "p1", 1, "p2");
     G.prizes(s, 1).forEach((x) => { draws++; if (x.rarity === "l") leg++; });
   }
@@ -513,4 +513,17 @@ test("six trail stages, shared prompts, optional depth and legacy postcards", as
   assert.equal(G.postcard(link, 1).lines.length, 1);
   assert.equal(G.merge(link, st).p.p1.w[1].a, "local answer");
   assert.equal(G.merge(st, link).p.p1.w[1].q, 2);
+});
+test("four packs preserve every rarity and respect distance", () => {
+  const ids = new Set();
+  for(let i=0;i<4;i++){
+    const s=G.choosePack(crew3(),"p1",1,i);
+    assert.deepEqual(G.choosePack(s,"p1",1,(i+1)%4),s);
+    for (const r of ["c","r","l"]) {
+      const pool=G.packDeck(s,"p1",1,r);
+      assert.ok(pool.length);
+      pool.forEach(c=>{assert.equal(c.m,i<2?"remote":"in person");ids.add(c.n)});
+    }
+  }
+  assert.equal(ids.size,100);
 });

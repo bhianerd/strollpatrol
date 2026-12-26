@@ -223,6 +223,18 @@
   // ---------- the trail deck: pulls, prizes and each friend's binder ----------
   // Every card is drawn from the crew id, the week or month and the winner, so every phone agrees.
   const deck = (r) => C.CARDS.filter((c) => c.r === r);
+  // Stamp a pack on the player’s week. Without one, replay the original draw exactly.
+  const packNames = ["Trail Mail", "Twin Trails", "Pinecone Parade", "Lantern Legends"];
+  function choosePack(st, pid, week, pack) {
+    if (!Number.isInteger(pack) || !packNames[pack] || !Number.isInteger(week) || week < 1) return st;
+    if (st.p[pid].w?.[week]?.pack != null || week <= (st.p[pid].kw || 0)) return st;
+    return edit(st,pid,e => { wk(e,week).pack = pack; if (week%4 === 0) { e.mp = e.mp || {}; e.mp[week] = pack; } });
+  }
+  function packDeck(st,pid,week,r) {
+    const pack = st.p[pid]?.w?.[week]?.pack ?? st.p[pid]?.mp?.[week];
+    if (!Number.isInteger(pack) || !packNames[pack]) return deck(r).filter(c => c.n <= 50);
+    return deck(r).filter(c => c.m === (pack < 2 ? "remote" : "in person")).filter((c,i) => i % 2 === pack % 2);
+  }
   const cardNo = (n) => C.CARDS[n - 1];
   const giverOf = (st, w, h) => { const others = crew(st).filter((x) => x !== w); return others[h % others.length]; };
   const drawn = (st, w, giver, card, extra) => ({ pid: w, name: nameOf(st, w), giver, giverName: nameOf(st, giver), card: card.n, rarity: card.r,
@@ -239,8 +251,9 @@
   // Free, one each; a crew of one has nobody to give it, so no pulls.
   function pulls(st, week) {
     if (crew(st).length < 2) return [];
-    const commons = deck("c");
+
     return stampedIn(st, week).map((w) => {
+      const commons = packDeck(st,w,week,"c");
       const h = hash(`${st.c}.pull.${week}.${w}`);
       return drawn(st, w, giverOf(st, w, h), commons[(h >>> 8) % commons.length], { week });
     });
@@ -261,7 +274,7 @@
       if (!by.length) return;
       const h = hash(`${st.c}.prize.${month}.${w}${about ? "." + about : ""}`);
       const legendary = (h >>> 4) % 100 < C.ODDS.legendary;
-      const pool = deck(legendary ? "l" : "r");
+      const pool = packDeck(st,w,month*4,legendary ? "l" : "r");
       // A legendary sometimes comes as its alternate picture, the same on every phone.
       const alt = legendary && hash(`${st.c}.alt.${month}.${key}`) % 100 < C.ALT_ODDS;
       out.push(drawn(st, w, about || giverOf(st, w, h), pool[(h >>> 12) % pool.length], { by, month, about, alt }));
@@ -456,6 +469,7 @@
       // Prize cards stay in the link through the month after their reveal, so the crew can still see who owes what.
       if (e.y) { Object.keys(e.y).forEach((m) => { if (Number(m) < month - 1) delete e.y[m]; }); if (!Object.keys(e.y).length) delete e.y; }
       if (!e.w) return;
+      if (e.mp) Object.keys(e.mp).forEach(w => { if (Number(w) + 4 < currentWeek) delete e.mp[w]; });
       Object.keys(e.w).forEach((w) => { if (Number(w) <= currentWeek - keep) delete e.w[w]; });
     });
     return next;
@@ -463,7 +477,7 @@
 
   const api = {
     MAX_CREW, beatOn, isRevealWeek, firstDayBounty, firstBounty, monthOf, revealWeekOf, guessWindow, guessOf, firstSunday, addDays, daysBetween, weekday, forkPlaces, placeOrder,
-    newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, binder, claim, cardNo, stampedIn, prompt, fireQuestions, trailQuestion, trailWord, bounty, vote, uphill, late, isLate, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
+    packNames, choosePack, packDeck, newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, binder, claim, cardNo, stampedIn, prompt, fireQuestions, trailQuestion, trailWord, bounty, vote, uphill, late, isLate, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
     pids, crew, nameOf, who, sealed, freeCats, answers, forkResult, postcard, merge, trim, hash, me,
   };
   root.SP_GAME = api;

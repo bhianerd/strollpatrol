@@ -180,11 +180,11 @@ test("a crew of three plays a whole week, then the week-4 reveal", async () => {
   assert.equal(pulled.length, 3);
   pulled.forEach((c) => { assert.ok(c.classList.contains("r-c")); assert.ok(c.querySelector(".pill").textContent); });
   const kitsCard = pulled.find((c) => c.querySelector(".who").textContent === "For Kit").querySelector(".plate b").textContent;
-  // The binder (Kit is looking): 50 slots, Kit's pull in color, the rest a "?" with its rarity.
-  await click(t.d, "📒 Your binder · 1/50");
+  // The binder (Kit is looking): 100 slots, Kit's pull in color, the rest a "?" with its rarity.
+  await click(t.d, "📒 Your binder · 1/100");
   assert.match(text(t.d), /Your binder/);
-  assert.match(text(t.d), /1 of 50 cards · Common 1\/30 · Rare 0\/14 · Legendary 0\/6/);
-  assert.equal(t.d.querySelectorAll(".binder .slot").length, 50);
+  assert.match(text(t.d), /1 of 100 cards · Common 1\/60 · Rare 0\/28 · Legendary 0\/12/);
+  assert.equal(t.d.querySelectorAll(".binder .slot").length, 100);
   assert.equal(t.d.querySelectorAll(".binder .slot.have").length, 1);
   assert.equal(t.d.querySelector(".binder .slot.have .nm").textContent, kitsCard);
   t.d.querySelector(".binder .slot.have").click(); await tick();

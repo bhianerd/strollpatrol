@@ -234,3 +234,11 @@ body.compact #app{padding-top:10px}
 .inviteStatus{margin:8px 0 12px;background:#e2efd5;color:var(--forest2);padding:12px;border-radius:14px;line-height:1.35;font-weight:600;font-size:15px}
 .welcome,.kickoff,.peek{overflow-wrap:anywhere}
 @media(max-height:650px){.welcome h2{margin-top:10px}.welcome .choose{margin-top:9px}}
+
+.pack-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pack-grid button {display:grid;justify-items:center;gap:6px;padding:6px;white-space:normal;height:auto}
+.pack-grid img {width:100%;max-width:145px;border-radius:8px}
+.pack-grid button:only-child {grid-column:1/-1;animation:unseal .5s ease-out}
+@keyframes unseal {from{transform:rotate(-6deg) scale(.8)}to{transform:none}}
+@media(prefers-reduced-motion:reduce){.pack-grid button:only-child{animation:none}}
+.pack-open img{display:block;width:145px;margin:auto}@media(prefers-reduced-motion:no-preference){.pack-reveal{animation:unseal .55s ease-out}}

@@ -652,7 +652,18 @@
     const pl = G.pulls(S.st, week);
     if (pl.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week's pulls"),
       h("p", { class: "fine", style: "text-align:left" }, "Everyone who stamped this week pulls one common card."),
-      h("div", { class: "deal-row" }, pl.map((x) => pcard(x, { key: `pull.${week}.${x.pid}`, who: `For ${x.name}` })))));
+      h("div", { class: "deal-row" }, pl.map((x) => {
+        const face = pcard(x, { key: `pull.${week}.${x.pid}`, who: `For ${x.name}` });
+        const pack = S.st.p[x.pid]?.w?.[week]?.pack;
+        if (x.pid !== S.me || !G.packNames[pack]) return face;
+        const key = JSON.stringify(["sp.open",S.st.c,week,S.me]);
+        try { if (root.localStorage.getItem(key)) return face; } catch (_) {}
+        return h("button",{class:"ghost pack-open",onclick:(ev)=>{
+          try { root.localStorage.setItem(key,"1"); } catch (_) {}
+          ev.currentTarget.replaceWith(face);
+          face.classList.add("pack-reveal");
+        }},h("img",{src:"art/Pack"+pack+".jpg",alt:G.packNames[pack]}),"Tap to open");
+      }))));
     if (pc.reveal && S.previous) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Trailhead guesses"), pc.reveal.map(g => h("p", {}, g.name + ": " + g.guess))));
     else if (pc.reveal) rows.push(revealRow(pc, week));
     if (pc.voices.length) rows.push(voiceRow(pc.voices));
@@ -750,7 +761,7 @@
   function pcard(x, o = {}) {
     const c = G.cardNo(x.card);
     return dealt(c.r, {
-      cls: c.r, title: c.t, no: "#" + c.n, art: `card-${c.n}${x.alt ? "b" : ""}`, icon: c.i, star: !!x.alt,
+      cls: c.r, title: c.t, no: "#" + c.n, art: `card-${c.n > 50 ? (c.n-51)%50+1 : c.n}${x.alt && c.n <= 50 ? "b" : ""}`, icon: c.i, star: !!x.alt,
       pill: `${c.i} ${c.m === "remote" ? "Remote" : "In person"}`, tier: x.alt ? "★ Alt art" : C.RARITY[c.r],
       joke: c.j, owe: x.owed ? G.lineFor(x, S.me) : C.owes("A friend", "you", c.o), foot: `${c.kind} · ${c.n} / ${C.CARDS.length}`,
     }, o, c.n);
@@ -796,6 +807,23 @@
       used ? h("button", { class: "ghost", onclick: () => mark(used - 1) }, "Undo play") : null,
       h("p", { class: "fine" }, "After sending, mark a copy played on this device. It stays in your binder."));
   }
+  function packChooser() {
+    const beat = beatNow();
+    const week = Math.max(1,beat.week + (beat.beat === "postcard" ? 1 : 0));
+    const chosen = S.st.p[S.me]?.w?.[week]?.pack;
+    return h("section", {class:"pack-choice"},
+      h("h3", {}, "Week " + week + " · Choose your pack"),
+      h("p", {class:"fine"}, chosen == null ? "Pick once for this week. Your next trail message shares your pick." : "Locked in · " + G.packNames[chosen]),
+      h("div", {class:"pack-grid"}, G.packNames.map((name,i) =>
+        chosen != null && i !== chosen ? null : h("button",{class:"ghost",onclick:async () => {
+          if (chosen != null) return;
+          const next = G.choosePack(S.st,S.me,week,i);
+          S.st = next;
+          render();
+          const token = await K.encode(next);
+          if (S.st === next) post({type:"save",token,crew:next.c,pid:S.me});
+        }},h("img",{src:"art/Pack"+i+".jpg",alt:name}),i<2?"Remote":"In person"))));
+  }
   function binderView() {
     const n = binderCounts(); const alt = n.alt || []; const got = n.filter((x) => x > 0).length;
     const tier = (r) => { const all = C.CARDS.filter((c) => c.r === r); return `${C.RARITY[r]} ${all.filter((c) => n[c.n - 1]).length}/${all.length}`; };
@@ -804,7 +832,7 @@
     const stars = alt.filter((x) => x > 0).length;
     return h("section", { class: "binder" },
       h("button", { class: "ghost back", onclick: () => { S.binder = false; S.draft = {}; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"),
-      h("h2", {}, "Your binder"),
+      h("h2", {}, "Your binder"), packChooser(),
       h("p", { class: "sub" }, `${got} of ${C.CARDS.length} cards · ${["c", "r", "l"].map(tier).join(" · ")}${stars ? ` · ★ ${stars} alt art` : ""}`),
       pick ? h("div", { class: "pick" }, pcard({ card: pick.n, alt: pickAlt }),
         playControls(pick, n[pick.n - 1]),
@@ -813,7 +841,7 @@
       h("div", { class: "slots" }, C.CARDS.map((c) => {
         const k = n[c.n - 1]; const a = alt[c.n - 1] > 0;
         return k ? h("button", { class: `slot have r-${c.r}${a ? " alt" : ""}`, "aria-label": `#${c.n} ${c.t}`, onclick: () => { S.draft.card = c.n; S.draft.alt = a; render(); root.scrollTo && root.scrollTo(0, 0); } },
-          h("span", { class: "thumb" }, h("img", { src: `art/cards/card-${c.n}${a ? "b" : ""}.svg`, alt: "", onerror: (e) => { e.target.replaceWith(c.i); } })),
+          h("span", { class: "thumb" }, h("img", { src: `art/cards/card-${c.n > 50 ? (c.n-51)%50+1 : c.n}${a && c.n <= 50 ? "b" : ""}.svg`, alt: "", onerror: (e) => { e.target.replaceWith(c.i); } })),
           h("span", { class: "no" }, "#" + c.n), h("span", { class: "nm" }, c.t), k > 1 ? h("span", { class: "x" }, "x" + k) : null, a ? h("span", { class: "star" }, "★") : null)
           : h("div", { class: `slot empty r-${c.r}` }, h("span", { class: "no" }, "#" + c.n), h("span", { class: "ic" }, "?"), h("span", { class: "nm" }, C.RARITY[c.r]));
       })),
