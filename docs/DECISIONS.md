@@ -296,3 +296,11 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Decision:** `archive.sh` builds the archive unsigned, signs it ad hoc with the extension's CloudKit entitlements, and lets the export step sign it with Apple's cloud-managed distribution certificate. No new certificates, and none had to be revoked.
 - **Safety:** before uploading, `archive.sh` exports the signed app to a file and stops unless it's signed for distribution with production CloudKit (voice stamps need it).
 - **Checking it:** run Cloud Mac with **sign_check** ticked. It lists the account's certificates, does everything but the upload, and changes nothing in TestFlight.
+
+## 2026-12-26: Pick one of four (1.2.0, build 28)
+
+- **Ask:** bring Gambit 1.8's pick-one-of-four and card cleanup to Stroll Patrol.
+- **Fit:** Stroll Patrol has no packs to buy. Each draw it already makes becomes four cards to choose from: the weekly pull on Sunday's postcard (four commons from that week's pack) and each prize from a guess that came true (four of the rolled tier, from the month's pack; a pack has three legendaries, so its other same-mode legendaries fill the fourth).
+- **Same four:** the four come from the same seed as the old single draw, so every phone agrees and leaving doesn't reroll. The first of the four is the card the single draw always gave, so an unpicked draw from an older build or a skipped pick keeps that card.
+- **Where the pick lives:** in the winner's own entry (`pk` on the week, `pp` for a month's prizes), sent with their next message. It can be made until the week or month goes into their binder; last week's open pick waits on the daily screens until then.
+- **Unchanged:** tiers, the 75/25 rare and legendary odds, alt-art odds (now only on legendaries that have a second picture), dares. No reset of past pulls.

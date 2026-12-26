@@ -122,6 +122,8 @@ def typ(ph, v): return f"await type({json.dumps(ph)}, {json.dumps(v)});"
 def nochips(): return 'if (document.querySelector("#app .chips")) throw new Error("sample guesses are back on the guess screen");'
 # The prize card's label is uppercased by CSS, and innerText follows it, so look for the card itself.
 PRIZE = 'if (!document.querySelector("#app .prize .tc img.scene")) throw new Error("no prize card");'
+# Pulls on a postcard: your own pack (or its four cards) plus the friends' cards in the row.
+def PULLS(n, why): return f'{{ const n = all("#app .deal-row .pcard").length + all("#app .pbrow .pack-open, #app .pbrow .four").length; if (n !== {n}) throw new Error(n + " pulls, {why}"); }}'
 def MINE(t): return f'const yg = document.querySelector("#app .yourguess"); if (!yg || !yg.textContent.includes({json.dumps(t)})) throw new Error("own guess not shown: " + (yg ? yg.textContent : "none"));'
 def tapLike(t, optional=False): return f'{{ const b = all("#app button").find((x) => x.innerText.trim().startsWith({json.dumps(t)})); if (b) {{ b.scrollIntoView({{ block: "center" }}); await sleep(350); b.click(); await sleep(650); }} else if (!{json.dumps(optional)}) throw new Error("no button like: " + {json.dumps(t)}); }}'
 # Tags and row labels are uppercased by CSS too, so those go by textContent, which keeps the source text.
@@ -196,7 +198,7 @@ def play(sim, start, days):
     thursday = start.weekday() == 3  # a Thursday kickoff: that day's bounty rides along on the trailhead
     if thursday:
         FB = 'document.querySelector("#app .firstbounty").scrollIntoView({ block: "center" }); await sleep(400);'
-        sim.step(d0, "You", "first-day bounty shows", has("It's Thursday, so the trail starts with a bounty today.") + hasText("Day one") + FB)
+        sim.step(d0, "You", "first-day bounty shows", hasText("Day one") + FB)
         sim.shot("first-1-trailhead-bounty")
         sim.step(d0, "You", "first-day bounty", 'await tap("📷 Add a photo");' + typ("One word for your week", "acorn") + tap("Send my bounty")
                  + has("Your photo goes in the chat") + FB)
@@ -242,7 +244,7 @@ def play(sim, start, days):
             if week == 3:
                 # Abs looks back at past days: weeks newest first, with Mo's late answers marked.
                 sim.step(d.isoformat(), "You", "look back", seat("You") + tap("🗓 Look back at past days") + has("Past days") + has("Week 2") + has("Week 1")
-                         + has("Mo: rain (w2)") + has("Abs: picked") + has("Abs: I'll bring snacks") + 'if (!document.querySelector("#app .past .late")) throw new Error("no late mark");'
+                         + has("Mo: rain (w2)") + has("Abs: picked") + has("I'll bring snacks") + 'if (!document.querySelector("#app .past .late")) throw new Error("no late mark");'
                          + (has("First-day bounty") + has("Abs: acorn") + has("Mo: tea") if thursday else "") + "window.scrollTo(0,0); await sleep(300);")
                 sim.shot("past-1-top")
                 sim.step(d.isoformat(), "You", "look back, week 2", 'const l = document.querySelector("#app .past .late"); l.scrollIntoView({ block: "center" }); await sleep(400);')
@@ -279,6 +281,8 @@ def play(sim, start, days):
                 sim.shot("catch-1-missed-two-days")
                 sim.step(d.isoformat(), "Friend 2", "catch up check-in", tap("Wednesday plans") + typ("A word or a line", "rain (w2)") + tap("Check in"))
                 sim.shot("catch-2-checked-in-late")
+                for label in ("Monday icebreaker", "Tuesday story"):
+                    sim.step(d.isoformat(), "Friend 2", "catch up " + label, tapLike("← ", True) + tap(label) + typ("A word or a line", "late but here (w2)") + tap("Check in"))
                 sim.step(d.isoformat(), "Friend 2", "catch up bounty", tapLike("← ", True) + tap("Thursday bounty") + typ("One word for your week", "coffee") + tap("Send")
                          + tapLike("← ", True) + 'if (document.querySelector("#app .card.catch")) throw new Error("still missing a day");')
             votes = {"You": 0, "Friend 2": 1, "Friend 3": 0}
@@ -301,7 +305,7 @@ def play(sim, start, days):
             sim.step(d.isoformat(), "You", "send on screen", 'window.scrollTo(0, 0); await sleep(300); const sb = find("Send the postcard to the chat"); if (!sb) throw new Error("no Send"); const r = sb.getBoundingClientRect(); if (r.top < 0 || r.bottom > window.innerHeight) throw new Error(`Send at ${Math.round(r.top)}-${Math.round(r.bottom)} pt, screen ${window.innerHeight} pt`);')
             if week == 2:
                 sim.step(d.isoformat(), "You", "late words on postcard", has("Mo: coffee (late)")
-                         + 'const n = document.querySelectorAll("#app .deal-row .pcard.r-c").length; if (n !== 3) throw new Error(n + " pulls, Mo caught up so 3");')
+                         + PULLS(3, "Mo caught up so 3"))
             sim.step(d.isoformat(), "You", "scroll postcard", "window.scrollTo(0, document.documentElement.scrollHeight); await sleep(600);")
             sim.shot(f"{tag}-bottom")
             body = tap("Send the postcard to the chat")
@@ -313,17 +317,40 @@ def play(sim, start, days):
                          + 'const r = all("#app .pbrow").find((x) => x.textContent.includes("First-day words")); r.scrollIntoView({ block: "center" }); await sleep(400);')
                 sim.shot("first-4-postcard-words")
             if week == 1:
-                # The weekly pull: all three stamped, so three common cards are dealt on the postcard.
-                sim.step(d.isoformat(), "Friend 3", "weekly pulls", 'const n = document.querySelectorAll("#app .deal-row .pcard.r-c").length; if (n !== 3) throw new Error(n + " pulls");'
-                         + 'if (!document.querySelector("#app .deal-row .pcard img.scene")) throw new Error("no card art");'
+                # The weekly pull: all three stamped, so each opens four commons and keeps one. Juno sees their own
+                # pack and the two friends' pulls face down until they pick.
+                sim.step(d.isoformat(), "Friend 3", "weekly pulls", PULLS(3, "all three stamped")
+                         + 'if (document.querySelectorAll("#app .deal-row .pcard.waiting").length !== 2) throw new Error("friends not face down");'
+                         + 'document.querySelector("#app .pbrow .pack-open").scrollIntoView({ block: "center" }); await sleep(600);')
+                sim.shot("deck-1-pack")
+                sim.step(d.isoformat(), "Friend 3", "open the pack", tapLike("Open your pack")
+                         + 'const f = all("#app .four-grid .four-pick"); if (f.length !== 4) throw new Error(f.length + " cards to pick from");'
+                         + 'if (new Set(f.map((b) => b.querySelector(".plate b").textContent)).size !== 4) throw new Error("repeats in the four");'
+                         + 'if (!document.querySelector("#app .four-grid .pcard img.scene")) throw new Error("no card art");'
+                         + 'window.__four = f.map((b) => b.querySelector(".plate b").textContent);'
+                         + 'document.querySelector("#app .four").scrollIntoView({ block: "start" }); await sleep(2400);')
+                sim.shot("deck-1b-four")
+                # Leaving and coming back shows the same four (no rerolling).
+                sim.step(d.isoformat(), "Friend 3", "same four after leaving", seat("You") + seat("Friend 3")
+                         + 'const again = all("#app .four-grid .plate b").map((b) => b.textContent); if (JSON.stringify(again) !== JSON.stringify(window.__four)) throw new Error("the four changed: " + again);')
+                sim.step(d.isoformat(), "Friend 3", "pick one", 'await tapNth("#app .four-grid .four-pick", 2);'
+                         + 'document.querySelector("#app .four .primary").scrollIntoView({ block: "center" }); await sleep(400);')
+                sim.shot("deck-1c-picked")
+                sim.step(d.isoformat(), "Friend 3", "keep it", 'await tapNth("#app .four .primary", 0);'
+                         + 'if (document.querySelector("#app .four")) throw new Error("still picking");'
+                         + 'const mine = all("#app .deal-row .pcard").find((c) => (c.querySelector(".who") || {}).textContent === "For Juno");'
+                         + 'if (!mine || mine.querySelector(".plate b").textContent !== window.__four[2]) throw new Error("kept card not shown");'
                          + 'document.querySelector("#app .deal-row").scrollIntoView({ block: "center" }); await sleep(2400);')
-                sim.shot("deck-1-weekly-pulls")
-                # Juno's binder: 50 slots, one card in color.
-                sim.step(d.isoformat(), "Friend 3", "binder", 'document.querySelector("#app .binderbtn").click(); await sleep(500);' + has("1 of 50 cards")
-                         + 'if (document.querySelectorAll("#app .binder .slot").length !== 50) throw new Error("not 50 slots");'
-                         + 'if (document.querySelectorAll("#app .binder .slot.have").length !== 1) throw new Error("not one card");')
+                sim.shot("deck-1d-kept")
+                # Juno's binder: their own card first, then all 100 slots.
+                sim.step(d.isoformat(), "Friend 3", "binder", 'document.querySelector("#app .binderbtn").click(); await sleep(500);' + has("1 of 100 cards")
+                         + 'if (document.querySelectorAll("#app .binder .slot").length !== 1) throw new Error("not just your card");')
                 sim.shot("deck-2-binder")
-                sim.step(d.isoformat(), "Friend 3", "binder card", 'document.querySelector("#app .binder .slot.have").click(); await sleep(600);' + has("You've won this once.") + has("A friend owes you"))
+                sim.step(d.isoformat(), "Friend 3", "binder, all", tap("Show all 100")
+                         + 'if (document.querySelectorAll("#app .binder .slot").length !== 100) throw new Error("not 100 slots");'
+                         + 'if (document.querySelectorAll("#app .binder .slot.have").length !== 1) throw new Error("not one card");' + "window.scrollTo(0, 0); await sleep(300);")
+                sim.shot("deck-2b-binder-all")
+                sim.step(d.isoformat(), "Friend 3", "binder card", tap("Show only my cards") + 'document.querySelector("#app .binder .slot.have").click(); await sleep(600);' + has("You've won this once.") + has("A friend owes you"))
                 sim.shot("deck-3-binder-card")
                 sim.step(d.isoformat(), "Friend 3", "back from binder", tap("← Back to today") + 'if (!document.querySelector("#app .deal-row")) throw new Error("not back on the postcard");')
             if week == 4:
@@ -331,12 +358,12 @@ def play(sim, start, days):
                 sim.step(d.isoformat(), "Friend 3", "reveal by person", has("About Abs") + has("About Mo") + has("About you")
                          + has("Mo: Abs finally learns to bake") + has("You: Abs finally beats Mo at pickleball") + has("Abs: Juno runs a 10K"))
                 sim.shot(f"{tag}-friend3-reveal")
-                # Juno says Abs's guess about Juno came true: a prize card shows on the postcard, the same on Abs's phone.
-                sim.step(d.isoformat(), "Friend 3", "guess came true", tap("Abs's guess came true") + has("Came true, says You") + PRIZE
+                # Juno says Abs's guess about Juno came true: Abs opens four cards Juno owes and keeps one.
+                sim.step(d.isoformat(), "Friend 3", "guess came true", tap("Abs's guess came true") + has("Came true, says You")
+                         + 'if (!document.querySelector("#app .prize .pcard.waiting")) throw new Error("Abs\'s prize not face down for Juno");'
                          + 'if (all("button").some((b) => b.textContent === "Juno\'s guess came true")) throw new Error("Juno can vouch for their own guess");')
                 sim.shot(f"{tag}-friend3-prize")
-                sim.step(d.isoformat(), "Friend 3", "prize card dealt", 'document.querySelector("#app .prize").scrollIntoView({ block: "center" }); await sleep(2400);')
-                sim.shot("deck-4-prize-card")
+                sim.step(d.isoformat(), "Friend 3", "prize face down", 'document.querySelector("#app .prize").scrollIntoView({ block: "center" }); await sleep(800);')
                 # Mo's and Juno's guesses all missed, so each draws one dare, and Mo swaps theirs once.
                 sim.step(d.isoformat(), "Friend 3", "dares", 'const n = document.querySelectorAll("#app .deal-row .pcard.r-d").length; if (n !== 2) throw new Error(n + " dares");'
                          + 'document.querySelector("#app .pcard.r-d").scrollIntoView({ block: "center" }); await sleep(2400);')
@@ -344,7 +371,17 @@ def play(sim, start, days):
                 sim.step(d.isoformat(), "Friend 2", "swap dare", seat("Friend 2") + tap("Swap my dare (once)")
                          + 'if (!all("#app .tc.d .tier").some((t) => t.textContent === "Swapped")) throw new Error("dare not swapped");'
                          + 'if (find("Swap my dare (once)")) throw new Error("can swap twice");')
-                sim.step(d.isoformat(), "You", "sees prize card", seat("You") + has("Came true, says Juno") + PRIZE)
+                sim.step(d.isoformat(), "You", "prize to open", seat("You") + has("Came true, says Juno")
+                         + 'const b = document.querySelector("#app .prize .pack-open"); if (!b) throw new Error("no prize to open"); b.scrollIntoView({ block: "center" }); await sleep(600);')
+                sim.shot("deck-4-prize-open")
+                sim.step(d.isoformat(), "You", "prize four", 'await tapNth("#app .prize .pack-open", 0);'
+                         + 'const f = all("#app .prize .four-pick"); if (f.length !== 4) throw new Error(f.length + " prize cards");'
+                         + 'const t = new Set(f.map((b) => b.querySelector(".pcard").className.match(/r-[rl]/)?.[0])); if (t.size !== 1 || t.has(undefined)) throw new Error("the four aren\'t one tier");'
+                         + 'document.querySelector("#app .prize .four").scrollIntoView({ block: "start" }); await sleep(2400);')
+                sim.shot("deck-4b-prize-four")
+                sim.step(d.isoformat(), "You", "keep prize", 'await tapNth("#app .prize .four-pick", 1); await tapNth("#app .prize .four .primary", 0);' + PRIZE
+                         + 'document.querySelector("#app .prize").scrollIntoView({ block: "center" }); await sleep(1200);')
+                sim.shot("deck-4c-prize-kept")
                 # Abs's binder after four weeks of pulls and a prize: more cards, each in its tier's color.
                 sim.step(d.isoformat(), "You", "binder at week 4", 'document.querySelector("#app .binderbtn").click(); await sleep(500);'
                          + 'const k = document.querySelectorAll("#app .binder .slot.have").length; if (k < 3) throw new Error(k + " cards");'

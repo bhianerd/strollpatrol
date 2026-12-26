@@ -232,7 +232,7 @@
     } else if (beat === "campfire") { const d = ids("a"); caption = "Campfire"; sub = `${joinNames(namesOf(st, d))} sat by the fire`; }
     let cats = beat === "trailhead" ? crewCats(st) : undefined;
     if (beat === "postcard") { const pc = G.postcard(st, week); image = pc.place.art; caption = `Postcard from ${pc.place.name}`; sub = `Week ${week}`; cats = crewCats(st); }
-    if (beat === "cametrue") { const pz = G.prizes(st, G.monthOf(week)).find((x) => extra && x.pid === extra.winner && x.about === (extra.about || null)); caption = pz ? `${pz.name}'s guess came true` : "A guess came true"; sub = pz ? `${C.RARITY[pz.rarity]} card: ${pz.text}` : "On this week's postcard"; image = "capy-plain.png"; }
+    if (beat === "cametrue") { const pz = G.prizes(st, G.monthOf(week)).find((x) => extra && x.pid === extra.winner && x.about === (extra.about || null)); caption = pz ? `${pz.name}'s guess came true` : "A guess came true"; sub = !pz ? "On this week's postcard" : pz.open ? `${pz.name} opens four ${C.RARITY[pz.rarity].toLowerCase()} cards ${pz.giverName} owes them` : `${C.RARITY[pz.rarity]} card: ${pz.text}`; image = "capy-plain.png"; }
     if (beat === "dare") { const dr = G.dares(st, G.monthOf(week)).find((x) => x.pid === S.me); caption = dr ? `${dr.name} swapped their dare` : "A dare got swapped"; sub = dr ? `New dare: ${dr.text}` : "On this week's postcard"; image = "capy-plain.png"; }
     if (beat === "seal") { caption = "Guesses got sealed"; sub = `Sealed until week ${G.guessWindow(st.k, S.today).reveal}`; image = "capy-plain.png"; }
     if (extra && extra.caption) caption = extra.caption;
@@ -294,6 +294,7 @@
     }
     const cu = catchUp(); if (cu) el.insertBefore(cu, el.querySelector(":scope > .sendbar"));
     if (MIC_ON.includes(v)) { const g = sealLater(); if (g) el.insertBefore(g, el.querySelector(":scope > .sendbar")); }
+    if (MIC_ON.includes(v)) { const pk = pickNote(); if (pk) el.insertBefore(pk, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const pz = prizeNote(); if (pz) el.insertBefore(pz, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const b = binderButton(); if (b) el.insertBefore(b, el.querySelector(":scope > .sendbar")); }
     if (MIC_ON.includes(v)) { const b = pastButton(); if (b) el.insertBefore(b, el.querySelector(":scope > .sendbar")); }
@@ -650,20 +651,14 @@
     if (pc.words.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Thursday words"), h("p", {}, pc.words.map((w) => `${G.nameOf(S.st, w.pid)}: ${w.word}${G.isLate(S.st, w.pid, week, "b") ? " (late)" : ""}`).join(" · "))));
     pc.lines.forEach((l) => rows.push(h("div", { class: "pbrow" }, h("b", {}, l.name, G.isLate(S.st, l.pid, week, "a") ? h("span", { class: "late" }, "late") : null), h("p", { class: "fine", style: "text-align:left" }, l.q), h("p", { class: "quote" }, l.text))));
     const pl = G.pulls(S.st, week);
-    if (pl.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week's pulls"),
-      h("p", { class: "fine", style: "text-align:left" }, "Everyone who stamped this week pulls one common card."),
-      h("div", { class: "deal-row" }, pl.map((x) => {
-        const face = pcard(x, { key: `pull.${week}.${x.pid}`, who: `For ${x.name}` });
-        const pack = S.st.p[x.pid]?.w?.[week]?.pack;
-        if (x.pid !== S.me || !G.packNames[pack]) return face;
-        const key = JSON.stringify(["sp.open",S.st.c,week,S.me]);
-        try { if (root.localStorage.getItem(key)) return face; } catch (_) {}
-        return h("button",{class:"ghost pack-open",onclick:(ev)=>{
-          try { root.localStorage.setItem(key,"1"); } catch (_) {}
-          ev.currentTarget.replaceWith(face);
-          face.classList.add("pack-reveal");
-        }},h("img",{src:"art/Pack"+pack+".jpg",alt:G.packNames[pack]}),"Tap to open");
-      }))));
+    if (pl.length) {
+      const mine = pl.find((x) => x.pid === S.me && x.open);
+      const rest = pl.filter((x) => x !== mine);
+      rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week's pulls"),
+        h("p", { class: "fine", style: "text-align:left" }, "Everyone who stamped this week opens four common cards and keeps one."),
+        mine ? picker(mine, `pull.${week}`, { pack: S.st.p[S.me]?.w?.[week]?.pack }) : null,
+        rest.length ? h("div", { class: "deal-row" }, rest.map((x) => x.open ? picking(x) : pcard(x, { key: `pull.${week}.${x.pid}`, who: `For ${x.name}` }))) : null));
+    }
     if (pc.reveal && S.previous) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Trailhead guesses"), pc.reveal.map(g => h("p", {}, g.name + ": " + g.guess))));
     else if (pc.reveal) rows.push(revealRow(pc, week));
     if (pc.voices.length) rows.push(voiceRow(pc.voices));
@@ -696,7 +691,7 @@
       return h("div", { class: "guess" + (prize ? " came" : "") },
         h("p", {}, `${nm(g.pid)}: ${g.guess}`),
         prize ? h("p", { class: "vouched" }, `Came true, says ${joinNames(by.map(nm))}`) : null,
-        prize ? h("div", { class: "prize" }, pcard(prize, { key: `prize.${m}.${prize.pid}.${prize.about || ""}`, who: `For ${nm(prize.pid)}` })) : null,
+        prize ? h("div", { class: "prize" }, prizeFace(prize)) : null,
         g.pid === S.me ? null
           : mine ? h("button", { class: "ghost small", onclick: () => vouch(g, false) }, "Take back came true")
           : h("button", { class: "ghost small", onclick: () => vouch(g, true) }, `${g.name}'s guess came true`));
@@ -704,7 +699,7 @@
     const person = (p) => h("div", { class: "about" }, h("p", { class: "abouthd" }, p.about === S.me ? "About you" : p.about ? `About ${p.name}` : "About the crew"), p.guesses.map(guess));
     const rows = [h("b", {}, "Trailhead guesses, unsealed")];
     if (!pc.reveal.length) rows.push(h("p", {}, "Nobody sealed a guess this time."));
-    else rows.push(h("p", { class: "fine", style: "text-align:left" }, `Did one come true? Tap it, and the friend it's about owes the guesser a card: rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%. If all your guesses miss, you draw one dare.`),
+    else rows.push(h("p", { class: "fine", style: "text-align:left" }, `Did one come true? Tap it, and the guesser opens four cards the friend it's about owes them, and keeps one: rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%. If all your guesses miss, you draw one dare.`),
       ...pc.reveal.map(person));
     const dr = G.dares(S.st, m);
     if (dr.length) rows.push(h("div", { class: "dares" }, h("p", { class: "abouthd" }, "Dares"),
@@ -722,10 +717,65 @@
     if (last < 1) return null;
     const won = G.prizes(S.st, last); const dr = G.dares(S.st, last);
     if (!won.length && !dr.length) return null;
+    const mine = won.filter((x) => x.pid === S.me && x.open);
     return h("div", { class: "card prizes" }, h("b", {}, `Owed from weeks ${last * 4 - 3} to ${last * 4}`),
-      won.map((x) => h("p", {}, h("span", { class: "rar r-" + x.rarity }, `${x.icon} ${C.RARITY[x.rarity]}`), " ", G.lineFor(x, S.me))),
+      won.map((x) => h("p", {}, h("span", { class: "rar r-" + x.rarity }, `${x.icon} ${C.RARITY[x.rarity]}`), " ",
+        x.open ? `${nm(x.pid)} ${x.pid === S.me ? "pick" : "is picking"} one of four` : G.lineFor(x, S.me))),
+      mine.map(prizeFace),
       dr.map((x) => h("p", {}, h("span", { class: "rar r-d" }, `${x.icon} Dare`), " ", `${nm(x.pid)}: ${x.text}`)));
   }
+  // Last week's pull, if you never kept one: still yours to pick until your next message puts it in the binder.
+  function pickNote() {
+    if (!inCrew()) return null;
+    const { week, beat } = beatNow();
+    if (beat === "postcard" || week < 2) return null;
+    const x = G.pulls(S.st, week - 1).find((y) => y.pid === S.me && y.open);
+    if (!x) return null;
+    return h("div", { class: "card picknote" }, h("b", {}, `Week ${week - 1}'s pack is waiting`),
+      h("p", { class: "fine", style: "text-align:left" }, "Keep one before your next message, or the first card goes in your binder."),
+      picker(x, `pull.${week - 1}`, { pack: S.st.p[S.me]?.w?.[week - 1]?.pack }));
+  }
+  const prizeFace = (x) => x.open && x.pid === S.me ? picker(x, `prize.${x.month}.${x.about || "-"}`)
+    : x.open ? picking(x) : pcard(x, { key: `prize.${x.month}.${x.pid}.${x.about || ""}`, who: `For ${nm(x.pid)}` });
+
+  // Pick one of four. The winner's phone shows the pack (or a face-down stack for a prize) to open, then
+  // the four cards dealt face down and flipped as always; tap one, then keep it. The four are the same if
+  // you leave and come back. The pick saves here and goes out with your next message. Friends see the
+  // draw face down until it arrives.
+  function opened(key, set) {
+    const k = JSON.stringify(["sp.open4", S.st.c, S.me, key]);
+    try { if (set) root.localStorage.setItem(k, "1"); return !!root.localStorage.getItem(k); } catch (_) { return !!S.dealt[k] || (set && (S.dealt[k] = true)); }
+  }
+  function picker(x, key, o = {}) {
+    if (!opened(key)) {
+      const img = G.packNames[o.pack] ? h("img", { src: `art/Pack${o.pack}.png`, alt: G.packNames[o.pack] })
+        : h("span", { class: "stack", "aria-hidden": "true" }, h("i", {}), h("i", {}), h("i", {}));
+      return h("button", { class: `ghost pack-open r-${x.rarity}`, onclick: () => { opened(key, true); S.unsealed = key; render(); } },
+        img, h("span", {}, x.week ? "Open your pack" : `Open your ${C.RARITY[x.rarity].toLowerCase()} card`));
+    }
+    const sel = S.draft.keep && S.draft.keep[0] === key ? S.draft.keep[1] : null;
+    const fresh = S.unsealed === key; if (fresh) S.unsealed = null;
+    const card = (n, i) => {
+      const c = G.cardNo(n);
+      return h("button", { class: `four-pick${sel === i ? " on" : ""}`, "aria-pressed": sel === i ? "true" : "false", "aria-label": `${c.t}, ${C.RARITY[c.r]}`,
+        onclick: () => { S.draft.keep = [key, i]; render(); } },
+        pcard({ ...x, card: n, owed: c.o, alt: !!x.shiny && c.r === "l" && n <= 50 }, { key: `offer.${key}.${n}` }));
+    };
+    const pickedCard = sel != null ? G.cardNo(x.offer[sel]) : null;
+    return h("div", { class: "four" + (fresh ? " pack-reveal" : "") },
+      h("p", { class: "fine" }, "Pick one to keep. The other three go back."),
+      h("div", { class: "four-grid" }, x.offer.map(card)),
+      h("button", { class: "primary", disabled: sel == null, onclick: () => {
+        const next = G.keep(S.st, S.me, x, sel);
+        if (next === S.st) return;
+        S.st = next; S.draft.keep = null; render();
+        K.encode(next).then((token) => { if (S.st === next) post({ type: "save", token, crew: next.c, pid: S.me }); });
+        toast("Kept. Your next message shares it with the crew.");
+      } }, pickedCard ? `Keep ${pickedCard.t}` : "Tap a card to keep"));
+  }
+  // A friend's draw they haven't picked from yet: face down, with their name.
+  const picking = (x) => h("div", { class: `pcard r-${x.rarity} waiting` }, h("div", { class: "in" }, h("div", { class: "back" })),
+    h("div", { class: "who" }, `${x.name} is picking`));
 
   // ---------- the trail deck ----------
   // One card: a chunky sticker-style card in its rarity's color. The first time a draw shows on this
@@ -761,7 +811,7 @@
   function pcard(x, o = {}) {
     const c = G.cardNo(x.card);
     return dealt(c.r, {
-      cls: c.r, title: c.t, no: "#" + c.n, art: `card-${c.n > 50 ? (c.n-51)%50+1 : c.n}${x.alt && c.n <= 50 ? "b" : ""}`, icon: c.i, star: !!x.alt,
+      cls: c.r, title: c.t, no: "#" + c.n, art: `card-${c.n}${x.alt && c.n <= 50 ? "b" : ""}`, icon: c.i, star: !!x.alt,
       pill: `${c.i} ${c.m === "remote" ? "Remote" : "In person"}`, tier: x.alt ? "★ Alt art" : C.RARITY[c.r],
       joke: c.j, owe: x.owed ? G.lineFor(x, S.me) : C.owes("A friend", "you", c.o), foot: `${c.kind} · ${c.n} / ${C.CARDS.length}`,
     }, o, c.n);
@@ -807,45 +857,54 @@
       used ? h("button", { class: "ghost", onclick: () => mark(used - 1) }, "Undo play") : null,
       h("p", { class: "fine" }, "After sending, mark a copy played on this device. It stays in your binder."));
   }
+  // The pack for the week ahead: four wrappers to pick from once, then just the one you picked.
   function packChooser() {
     const beat = beatNow();
-    const week = Math.max(1,beat.week + (beat.beat === "postcard" ? 1 : 0));
+    const week = Math.max(1, beat.week + (beat.beat === "postcard" ? 1 : 0));
     const chosen = S.st.p[S.me]?.w?.[week]?.pack;
-    return h("section", {class:"pack-choice"},
-      h("h3", {}, "Week " + week + " · Choose your pack"),
-      h("p", {class:"fine"}, chosen == null ? "Pick once for this week. Your next trail message shares your pick." : "Locked in · " + G.packNames[chosen]),
-      h("div", {class:"pack-grid"}, G.packNames.map((name,i) =>
-        chosen != null && i !== chosen ? null : h("button",{class:"ghost",onclick:async () => {
-          if (chosen != null) return;
-          const next = G.choosePack(S.st,S.me,week,i);
-          S.st = next;
-          render();
-          const token = await K.encode(next);
-          if (S.st === next) post({type:"save",token,crew:next.c,pid:S.me});
-        }},h("img",{src:"art/Pack"+i+".jpg",alt:name}),i<2?"Remote":"In person"))));
+    if (G.packNames[chosen]) return h("div", { class: "pack-locked" }, h("img", { src: `art/Pack${chosen}.png`, alt: "" }),
+      h("p", {}, h("b", {}, `Week ${week}: ${G.packNames[chosen]}`), h("br"), h("span", { class: "fine" }, `${chosen < 2 ? "Remote" : "In person"} cards. Locked in for the week.`)));
+    return h("section", { class: "pack-choice" },
+      h("h3", {}, `Week ${week}: choose your pack`),
+      h("p", { class: "fine" }, "Sunday's pull comes from it. Pick once; your next trail message shares it."),
+      h("div", { class: "pack-grid" }, G.packNames.map((name, i) => h("button", { class: "ghost", "aria-label": `${name}, ${i < 2 ? "remote" : "in person"}`, onclick: async () => {
+        const next = G.choosePack(S.st, S.me, week, i);
+        if (next === S.st) return;
+        S.st = next; render();
+        const token = await K.encode(next);
+        if (S.st === next) post({ type: "save", token, crew: next.c, pid: S.me });
+      } }, h("img", { src: `art/Pack${i}.png`, alt: "" }), h("span", {}, i < 2 ? "Remote" : "In person")))));
   }
+  const cardArt = (n, alt) => `art/cards/card-${n}${alt && n <= 50 ? "b" : ""}.svg`;
+  // The binder: the cards you've won (a repeat shows x2), or all 100 numbered slots with the rest as a "?"
+  // in their rarity's color. Tap a card to see it big.
   function binderView() {
     const n = binderCounts(); const alt = n.alt || []; const got = n.filter((x) => x > 0).length;
     const tier = (r) => { const all = C.CARDS.filter((c) => c.r === r); return `${C.RARITY[r]} ${all.filter((c) => n[c.n - 1]).length}/${all.length}`; };
     const pick = S.draft.card && n[S.draft.card - 1] ? G.cardNo(S.draft.card) : null;
     const pickAlt = pick && S.draft.alt && alt[pick.n - 1] > 0;
     const stars = alt.filter((x) => x > 0).length;
+    const all = !!S.binderAll || !got;
+    const shown = all ? C.CARDS : C.CARDS.filter((c) => n[c.n - 1]);
     return h("section", { class: "binder" },
       h("button", { class: "ghost back", onclick: () => { S.binder = false; S.draft = {}; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"),
-      h("h2", {}, "Your binder"), packChooser(),
+      h("h2", {}, "Your binder"),
       h("p", { class: "sub" }, `${got} of ${C.CARDS.length} cards · ${["c", "r", "l"].map(tier).join(" · ")}${stars ? ` · ★ ${stars} alt art` : ""}`),
       pick ? h("div", { class: "pick" }, pcard({ card: pick.n, alt: pickAlt }),
         playControls(pick, n[pick.n - 1]),
         h("p", { class: "fine" }, (n[pick.n - 1] > 1 ? `You've won this ${n[pick.n - 1]} times.` : "You've won this once.") + (alt[pick.n - 1] ? ` ${alt[pick.n - 1] > 1 ? `${alt[pick.n - 1]} came` : "One came"} as the alt art.` : "")),
         alt[pick.n - 1] ? h("button", { class: "ghost", onclick: () => { S.draft.alt = !S.draft.alt; render(); } }, pickAlt ? "See the first picture" : "★ See the alt art") : null) : null,
-      h("div", { class: "slots" }, C.CARDS.map((c) => {
+      got ? null : h("p", { class: "fine binder-empty" }, "No cards yet. Stamp any day this week to open a pack on Sunday."),
+      h("div", { class: "slots" }, shown.map((c) => {
         const k = n[c.n - 1]; const a = alt[c.n - 1] > 0;
         return k ? h("button", { class: `slot have r-${c.r}${a ? " alt" : ""}`, "aria-label": `#${c.n} ${c.t}`, onclick: () => { S.draft.card = c.n; S.draft.alt = a; render(); root.scrollTo && root.scrollTo(0, 0); } },
-          h("span", { class: "thumb" }, h("img", { src: `art/cards/card-${c.n > 50 ? (c.n-51)%50+1 : c.n}${a && c.n <= 50 ? "b" : ""}.svg`, alt: "", onerror: (e) => { e.target.replaceWith(c.i); } })),
+          h("span", { class: "thumb" }, h("img", { src: cardArt(c.n, a), alt: "", onerror: (e) => { e.target.replaceWith(c.i); } })),
           h("span", { class: "no" }, "#" + c.n), h("span", { class: "nm" }, c.t), k > 1 ? h("span", { class: "x" }, "x" + k) : null, a ? h("span", { class: "star" }, "★") : null)
           : h("div", { class: `slot empty r-${c.r}` }, h("span", { class: "no" }, "#" + c.n), h("span", { class: "ic" }, "?"), h("span", { class: "nm" }, C.RARITY[c.r]));
       })),
-      h("p", { class: "fine" }, `Sunday postcards: one common card for everyone who stamped that week. A guess that came true: a card the friend it was about owes you, rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%. A legendary sometimes comes as its alt art, starred ★.`));
+      got ? h("button", { class: "ghost", onclick: () => { S.binderAll = !S.binderAll; render(); } }, S.binderAll ? "Show only my cards" : `Show all ${C.CARDS.length}`) : null,
+      packChooser(),
+      h("p", { class: "fine" }, `Each Sunday, everyone who stamped opens four commons and keeps one. A guess that came true opens four cards the friend it was about owes you: rare ${C.ODDS.rare}%, legendary ${C.ODDS.legendary}%. A legendary sometimes comes as its alt art, starred ★.`));
   }
 
   // ---------- looking back ----------
@@ -918,7 +977,7 @@
           : [faces(G.who(st, w, "a"), `${joinNames(namesOf(st, G.who(st, w, "a")))} sat by the fire`), mineA.a ? lineOf(S.me, w, "a", mineA.a) : null], "campfire", inDays(sat, sat)),
       day("Postcard", sunday, sunday, out ? [
         h("p", { class: "fine", style: "text-align:left" }, `Postcard from ${pc.place.name}.`),
-        pulls.length ? h("p", { class: "fine", style: "text-align:left" }, "Pulls: " + pulls.map((x) => `${x.pid === S.me ? "you" : x.name}, ${G.cardNo(x.card).t}`).join(" · ")) : null,
+        pulls.length ? h("p", { class: "fine", style: "text-align:left" }, "Pulls: " + pulls.map((x) => `${x.pid === S.me ? "you" : x.name}, ${x.open ? "still picking" : G.cardNo(x.card).t}`).join(" · ")) : null,
         pc.stamped.length ? faces(pc.stamped, `Stamped by ${joinNames(namesOf(st, pc.stamped))}`) : null] : [], "postcard", inDays(sunday, sunday)));
   }
 
@@ -952,7 +1011,7 @@
       h("span", {}, v === "postcard" ? "Leave a voice stamp on this postcard. Your crew hears it when they open it." : "Leave a voice stamp. Your crew hears it on Sunday's postcard."))];
     if (!micHintSeen()) {
       kids.push(h("div", { class: "michint" },
-        h("p", {}, "New here? Record up to 15 seconds about your day: a hello, a sound from your walk, anything. It stays sealed until Sunday. Then the whole crew can play it on the postcard."),
+        h("p", {}, `New here? Record up to ${G.VOICE_MAX} seconds about your day: a hello, a sound from your walk, anything. It stays sealed until Sunday.`),
         h("button", { class: "ghost", onclick: () => { micHintSeen(true); render(); } }, "Got it")));
     }
     if (others.length && v !== "postcard") kids.push(faces(others, `${joinNames(namesOf(S.st, others))} left ${verb(others, "a stamp", "stamps")} for Sunday`));
@@ -975,7 +1034,7 @@
         h("button", { class: "ghost", onclick: () => { S.mic = { state: "idle" }; render(); } }, "Not now"));
     } else {
       kids.push(h("button", { class: "recbig", disabled: m.state === "starting", onclick: () => startRecording() }, "🎙 Record a voice stamp"),
-        h("p", { class: "fine" }, `Up to ${G.VOICE_MAX} seconds. One a day, if you feel like it.`));
+        micHintSeen() ? h("p", { class: "fine" }, `Up to ${G.VOICE_MAX} seconds. One a day, if you feel like it.`) : null);
     }
     const note = { askapp: "To record, turn on the trail mic once in the Stroll Patrol app. Then come back here and tap Record.",
       denied: "Stroll Patrol can't use the microphone. You can turn it on in Settings, under Privacy & Security, then Microphone.",

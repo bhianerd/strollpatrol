@@ -242,3 +242,28 @@ body.compact #app{padding-top:10px}
 @keyframes unseal {from{transform:rotate(-6deg) scale(.8)}to{transform:none}}
 @media(prefers-reduced-motion:reduce){.pack-grid button:only-child{animation:none}}
 .pack-open img{display:block;width:145px;margin:auto}@media(prefers-reduced-motion:no-preference){.pack-reveal{animation:unseal .55s ease-out}}
+
+/* Pick one of four: the pack to open, then four cards in a 2 x 2 grid; tap one, then keep it. */
+.pack-open{display:grid;justify-items:center;gap:8px;padding:8px 0 4px;font-weight:700}
+.pack-open img{display:block;width:150px;margin:auto;filter:drop-shadow(0 6px 10px rgba(59,42,30,.28))}
+.pack-open .stack{position:relative;display:block;width:120px;height:160px}
+.pack-open .stack i{position:absolute;inset:0;border-radius:14px;border:4px solid var(--bark);background:repeating-linear-gradient(45deg,var(--forest) 0 10px,var(--forest2) 10px 20px);box-shadow:0 0 0 3px #fff,0 4px 0 3px var(--bark)}
+.pack-open .stack i:nth-child(1){transform:rotate(-8deg) translateX(-10px)}
+.pack-open .stack i:nth-child(2){transform:rotate(6deg) translateX(10px)}
+.pack-open .stack i:nth-child(3){box-shadow:0 0 0 3px #fff,0 0 18px 6px var(--rc)}
+.four .fine{margin:4px 0 8px}
+.four-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 10px;justify-items:center;margin-bottom:10px}
+.four-pick{background:none;border:0;padding:4px;border-radius:16px;font:inherit;width:100%;display:flex;justify-content:center}
+.four-pick .pcard{--w:min(150px,40vw);margin:0}
+.four-pick.on{background:rgba(239,154,70,.18);outline:3px solid var(--sunset);outline-offset:-1px}
+.four-pick.on .pcard{transform:rotate(0) scale(1.03)}
+.four .primary:disabled{background:var(--line);color:var(--muted)}
+.pcard.waiting{--w:150px}
+.pcard.waiting .back{position:relative;transform:none;aspect-ratio:5/7}
+.pcard.waiting .in{animation:sp-bob 4s ease-in-out infinite}
+@media(prefers-reduced-motion:no-preference){.four.pack-reveal .four-grid{animation:unseal .55s ease-out}}
+.pack-locked{display:flex;gap:12px;align-items:center;margin:14px 0 6px;padding:10px 12px;background:#fffaf0;border:2px solid var(--line);border-radius:14px}
+.pack-locked img{width:54px;flex:0 0 auto}
+.pack-locked p{margin:0;line-height:1.3}
+.pack-choice{margin-top:14px}.pack-choice h3{margin:0 0 2px}
+.binder-empty{margin:14px 0 0}
