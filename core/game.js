@@ -8,6 +8,7 @@
 //                 gf: { [month]: { [friend's pid]: sealed guess about that friend } },
 //                 y: { [month]: [guesses this player says came true: "guesser.friend", or a bare pid for th/g] },
 //                 dx: { [month]: 1 once this player swapped their dare },
+//                 pp: { [month]: { [about, or "-"]: which of the four prize cards they kept } },
 //                 gd: { [month]: 1 when last month's guesses left the link (keeps its dares) },
 //                 k: binder card counts (base 36, card 1 first), kw: last week pulled into k, km: last month,
 //                 ka: alt-art counts for the legendaries (base 36, in deck order),
@@ -16,6 +17,7 @@
 //            f: fork vote 0|1, u: uphill line, q: campfire question 0-2,
 //            a: campfire answer, ok: 1 if the writer OK'd it for the postcard,
 //            l: the steps answered late, from the catch-up ("t", "b", "d", "f", "a" in any order),
+//            pack: the trail pack picked for the week, pk: which of the pull's four cards they kept,
 //            v: voice stamps { [day number since kickoff]: [record id, seconds] } }
 // vk: this player's voice key (32 random bytes, base64url). Their stamps' audio sits in CloudKit
 //     encrypted with it, so only someone holding a bubble from this chat can play them.
@@ -247,20 +249,41 @@
   const stamped = (x) => STAMPS.some((k) => x[k] != null && x[k] !== "") || !!(x.v && Object.keys(x.v).length);
   const stampedIn = (st, week) => answers(st, week).filter(stamped).map((x) => x.pid);
 
-  // The weekly pull, shown on the week's Sunday postcard: one common card for everyone who stamped that week.
-  // Free, one each; a crew of one has nobody to give it, so no pulls.
+  // Pick one of four: every pull and prize is offered as four different cards and its winner keeps one.
+  // The four come from the same seed on every phone, so leaving and coming back shows the same four (no
+  // rerolling), and the first of them is the card the single draw always gave: a pull nobody picked from
+  // keeps that one. The pick rides in the winner's own entry: `pk` on the week's answers for a pull,
+  // `pp: { [month]: { [about, or "-"]: index } }` for a prize. It can be made until the card goes into
+  // the winner's binder (the week or month is claimed).
+  const OFFER = 4;
+  function four(pool, seed, first) {
+    const out = [first];
+    for (let i = 0; out.length < Math.min(OFFER, pool.length); i++) {
+      const c = pool[hash(`${seed}.${i}`) % pool.length];
+      if (!out.includes(c)) out.push(c);
+    }
+    return out;
+  }
+  const pickIn = (v, n) => (Number.isInteger(v) && v >= 0 && v < n ? v : null);
+  // Only the first twelve legendaries have an alternate picture, so only those can come as one.
+  const hasAlt = (c) => c.r === "l" && c.n <= 50;
+
+  // The weekly pull, shown on the week's Sunday postcard: four common cards for everyone who stamped that
+  // week, and each keeps one. Free, one each; a crew of one has nobody to give it, so no pulls.
   function pulls(st, week) {
     if (crew(st).length < 2) return [];
-
     return stampedIn(st, week).map((w) => {
-      const commons = packDeck(st,w,week,"c");
+      const commons = packDeck(st, w, week, "c");
       const h = hash(`${st.c}.pull.${week}.${w}`);
-      return drawn(st, w, giverOf(st, w, h), commons[(h >>> 8) % commons.length], { week });
+      const cards = four(commons, `${st.c}.offer.${week}.${w}`, commons[(h >>> 8) % commons.length]);
+      const pk = pickIn(st.p[w]?.w?.[week]?.pk, cards.length);
+      return drawn(st, w, giverOf(st, w, h), cards[pk ?? 0], { week, offer: cards.map((c) => c.n), kept: pk != null, open: pk == null && week > (st.p[w].kw || 0) });
     });
   }
 
   // The month's draw: each guess the crew says came true wins one rare or legendary card (C.ODDS),
-  // owed by the friend the guess was about. A single guess from an older build draws its giver.
+  // owed by the friend the guess was about, offered as four of that tier to pick from. A single guess
+  // from an older build draws its giver.
   function prizes(st, month) {
     // From the vouches themselves, so the cards still show in the month after the reveal, once the guesses
     // have left the link. Ordered like the reveal: each guess in turn, then any key left over.
@@ -273,13 +296,30 @@
       const by = vouchers(st, month, w, about).filter((x) => x !== w);
       if (!by.length) return;
       const h = hash(`${st.c}.prize.${month}.${w}${about ? "." + about : ""}`);
-      const legendary = (h >>> 4) % 100 < C.ODDS.legendary;
-      const pool = packDeck(st,w,month*4,legendary ? "l" : "r");
+      const tier = (h >>> 4) % 100 < C.ODDS.legendary ? "l" : "r";
+      const pool = packDeck(st, w, month * 4, tier);
+      // A pack holds three legendaries; its other ones of the same kind (remote or in person) fill the four.
+      const wide = pool.length >= OFFER ? pool : [...pool, ...deck(tier).filter((c) => c.m === pool[0].m && !pool.includes(c))];
+      const cards = four(wide, `${st.c}.offer.${month}.${key}`, pool[(h >>> 12) % pool.length]);
       // A legendary sometimes comes as its alternate picture, the same on every phone.
-      const alt = legendary && hash(`${st.c}.alt.${month}.${key}`) % 100 < C.ALT_ODDS;
-      out.push(drawn(st, w, about || giverOf(st, w, h), pool[(h >>> 12) % pool.length], { by, month, about, alt }));
+      const shiny = tier === "l" && hash(`${st.c}.alt.${month}.${key}`) % 100 < C.ALT_ODDS;
+      const pk = pickIn(st.p[w].pp?.[month]?.[about || "-"], cards.length);
+      const card = cards[pk ?? 0];
+      out.push(drawn(st, w, about || giverOf(st, w, h), card, { by, month, about, alt: shiny && hasAlt(card), shiny,
+        offer: cards.map((c) => c.n), kept: pk != null, open: pk == null && month > (st.p[w].km || 0) }));
     });
     return out;
+  }
+  // Keep one of a pull's or prize's four cards (index 0 to 3). Only its winner can, once, before it's claimed.
+  function keep(st, pid, x, i) {
+    if (!x || x.pid !== pid) return st;
+    const now = (x.month ? prizes(st, x.month).find((y) => y.pid === pid && y.about === (x.about || null))
+      : pulls(st, x.week).find((y) => y.pid === pid));
+    if (!now || !now.open || pickIn(i, now.offer.length) == null) return st;
+    return edit(st, pid, (e) => {
+      if (x.month) { e.pp = e.pp || {}; e.pp[x.month] = e.pp[x.month] || {}; e.pp[x.month][x.about || "-"] = i; }
+      else wk(e, x.week).pk = i;
+    });
   }
   // Who sealed any guess for a month: their guesses, or (once those leave the link) the mark trim leaves.
   const guessedIn = (st, month) => new Set([...guessesIn(st, month).map((x) => x.pid), ...crew(st).filter((pid) => (st.p[pid].gd || {})[month])]);
@@ -318,7 +358,8 @@
   function binder(st, pid, upto) {
     const e = st.p[pid] || {};
     const n = readK(e.k); const alt = readKa(e.ka);
-    won(st, pid, (e.kw || 0) + 1, upto, (e.km || 0) + 1, Math.floor(upto / 4)).forEach((x) => { n[x.card - 1] += 1; if (x.alt) alt[x.card - 1] += 1; });
+    // A pull or prize still waiting for its pick isn't in the binder yet.
+    won(st, pid, (e.kw || 0) + 1, upto, (e.km || 0) + 1, Math.floor(upto / 4)).filter((x) => !x.open).forEach((x) => { n[x.card - 1] += 1; if (x.alt) alt[x.card - 1] += 1; });
     n.alt = alt;
     return n;
   }
@@ -468,6 +509,7 @@
       if (e.dx) { Object.keys(e.dx).forEach((m) => { if (Number(m) < month - 1) delete e.dx[m]; }); if (!Object.keys(e.dx).length) delete e.dx; }
       // Prize cards stay in the link through the month after their reveal, so the crew can still see who owes what.
       if (e.y) { Object.keys(e.y).forEach((m) => { if (Number(m) < month - 1) delete e.y[m]; }); if (!Object.keys(e.y).length) delete e.y; }
+      if (e.pp) { Object.keys(e.pp).forEach((m) => { if (Number(m) < month - 1) delete e.pp[m]; }); if (!Object.keys(e.pp).length) delete e.pp; }
       if (!e.w) return;
       if (e.mp) Object.keys(e.mp).forEach(w => { if (Number(w) + 4 < currentWeek) delete e.mp[w]; });
       Object.keys(e.w).forEach((w) => { if (Number(w) <= currentWeek - keep) delete e.w[w]; });
@@ -477,7 +519,7 @@
 
   const api = {
     MAX_CREW, beatOn, isRevealWeek, firstDayBounty, firstBounty, monthOf, revealWeekOf, guessWindow, guessOf, firstSunday, addDays, daysBetween, weekday, forkPlaces, placeOrder,
-    packNames, choosePack, packDeck, newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, binder, claim, cardNo, stampedIn, prompt, fireQuestions, trailQuestion, trailWord, bounty, vote, uphill, late, isLate, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
+    packNames, choosePack, packDeck, newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, keep, OFFER, binder, claim, cardNo, stampedIn, prompt, fireQuestions, trailQuestion, trailWord, bounty, vote, uphill, late, isLate, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
     pids, crew, nameOf, who, sealed, freeCats, answers, forkResult, postcard, merge, trim, hash, me,
   };
   root.SP_GAME = api;

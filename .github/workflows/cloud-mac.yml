@@ -39,6 +39,10 @@ on:
         description: Archive and sign as an upload would, list the account's certificates, and upload nothing
         type: boolean
         default: false
+      internal_only:
+        description: With upload, set What to Test and stop there - the build goes to the internal "Abs" group only (no Friends group, no beta review)
+        type: boolean
+        default: false
   pull_request:
     paths: [".github/workflows/cloud-mac.yml", "native/scripts/ci/**"]
 
@@ -168,7 +172,8 @@ jobs:
           VERSION: ${{ steps.v.outputs.version }}
           BUILD: ${{ steps.v.outputs.build }}
           STATUS: ${{ inputs.status_only && '--status' || '' }}
-        run: python3 native/scripts/ci/testflight.py --version "$VERSION" --build "$BUILD" $STATUS
+          INTERNAL: ${{ inputs.internal_only && '--internal' || '' }}
+        run: python3 native/scripts/ci/testflight.py --version "$VERSION" --build "$BUILD" $STATUS $INTERNAL
       - name: Tag the uploaded commit
         if: needs.upload.result == 'success' && !inputs.status_only   # with steps_only, this commit isn't the one uploaded
         env:
