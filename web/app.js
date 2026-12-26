@@ -653,7 +653,8 @@
     const pl = G.pulls(S.st, week);
     if (pl.length) {
       const mine = pl.find((x) => x.pid === S.me && x.open);
-      const rest = pl.filter((x) => x !== mine);
+      // Your own card first, then friends' (face down while they pick), so yours is on screen without scrolling.
+      const rest = pl.filter((x) => x !== mine).sort((a, b) => (b.pid === S.me) - (a.pid === S.me) || a.open - b.open);
       rows.push(h("div", { class: "pbrow" }, h("b", {}, "This week's pulls"),
         h("p", { class: "fine", style: "text-align:left" }, "Everyone who stamped this week opens four common cards and keeps one."),
         mine ? picker(mine, `pull.${week}`, { pack: S.st.p[S.me]?.w?.[week]?.pack }) : null,
