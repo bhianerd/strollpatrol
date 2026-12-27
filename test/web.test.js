@@ -144,15 +144,15 @@ test("a crew of three plays a whole week, then the week-4 reveal", async () => {
   // Saturday: campfire. Sam shares, Lee keeps it private, Kit sits out.
   await nextDay(t);
   await seat(t, 0);
-  assert.ok(!t.d.querySelector(".chips .sel") && !t.d.querySelector("section textarea"), "no question is preselected");
-  await click(t.d, t.d.querySelectorAll(".chips button")[0].textContent);
+  assert.ok(!t.d.querySelector("section textarea"), "no question is preselected");
+  await click(t.d, t.d.querySelectorAll(".depth")[0].textContent);
   await type(t.w, t.d.querySelector("textarea"), "Finished the bookshelf");
   await click(t.d, "Add to the fire");
   await seat(t, 1);
-  await click(t.d, t.d.querySelectorAll(".chips button")[2].textContent);
+  await click(t.d, t.d.querySelectorAll(".depth")[2].textContent);
   await type(t.w, t.d.querySelector("textarea"), "PRIVATE LINE");
-  assert.equal(t.d.querySelector(".opt input").checked, true, "vulnerable answers are in the swap unless unticked");
-  t.d.querySelector(".opt input").click();
+  assert.equal(t.d.querySelector('.seg [aria-checked="true"]').textContent, "Swap it", "vulnerable answers are in the swap unless you keep them");
+  await click(t.d, "Keep it");
   await click(t.d, "Add to the fire");
   await seat(t, 2);
   assert.match(text(t.d), /Sam and Lee sat by the fire/);
@@ -652,8 +652,14 @@ test("campfire: vulnerable answers open only between friends who both went there
   await nextDay(t, 6); // Saturday
   const fire = async (i, q, words) => {
     await seat(t, i);
-    await click(t.d, t.d.querySelectorAll(".chips button")[q].textContent);
+    // A change of mind keeps what was typed.
+    await click(t.d, t.d.querySelectorAll(".depth")[(q + 1) % 3].textContent);
+    assert.ok(t.d.querySelector("section .primary").disabled, "nothing to send yet");
+    assert.ok(!t.d.querySelector(".catch, .binderbtn"), "only the question while you write");
     await type(t.w, t.d.querySelector("textarea"), words);
+    await click(t.d, "← Pick a different question");
+    await click(t.d, t.d.querySelectorAll(".depth")[q].textContent);
+    assert.equal(t.d.querySelector("textarea").value, words);
     await click(t.d, "Add to the fire");
   };
   await fire(0, 2, "SAM DEEP"); await fire(1, 2, "LEE DEEP");

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1 (build 30)
+
+What to Test:
+
+- Saturday's campfire is now two steps: pick how deep to go, then write with only that question on screen. Change your mind and what you typed stays.
+- Choose who sees your answer with two buttons instead of a tick box. For Vulnerable it's "Swap it" or "Keep it".
+- On Sunday's postcard, a vulnerable swap shows the question once, then each friend's answer next to their cat.
+
 ## 1.3.0 (build 29)
 
 What to Test:
