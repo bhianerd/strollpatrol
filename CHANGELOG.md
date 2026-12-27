@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0 (build 28)
+
+What to Test:
+
+- On Sunday's postcard, tap your pack to open it. Four different cards come out: tap one, then Keep. Leave and come back before keeping and you get the same four. Friends' pulls stay face down until they pick.
+- When a friend says your guess came true, open your prize the same way: four rare or legendary cards, keep one.
+- Missed Sunday's pick? Last week's pack waits on the next days' screens until your next message.
+- The binder opens on your own cards. Tap Show all 100 for every slot. Pick next week's pack at the bottom.
+- Cards 51 to 100 have their own pictures and lines now, and the pack wrappers sit cleanly with Remote or In person badges.
+
 ## 1.0.4 (build 26)
 
 What to Test:

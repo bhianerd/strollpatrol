@@ -398,6 +398,9 @@ test("the binder: finished weeks' pulls and prizes go in once, survive trimming,
   st = G.seal(st, "p1", "We actually do a call");
   st = G.cameTrue(st, "p2", 1, "p1");
   const total = (n) => n.reduce((a, b) => a + b, 0);
+  assert.equal(total(G.binder(st, "p1", 3)), 0, "pulls still waiting for a pick aren't in the binder");
+  for (const w of [1, 2, 3, 4]) st = G.keep(st, "p1", G.pulls(st, w).find((x) => x.pid === "p1"), w % 4);
+  st = G.keep(st, "p1", G.prizes(st, 1)[0], 0);
   assert.equal(total(G.binder(st, "p1", 3)), 3, "weeks 1 to 3 pulled, the reveal isn't out yet");
   assert.equal(total(G.binder(st, "p1", 4)), 5, "week 4's pull and the prize on the reveal Sunday");
   // Sending in week 5 puts weeks 1 to 4 into p1's own binder; nothing counts twice.
@@ -526,4 +529,63 @@ test("four packs preserve every rarity and respect distance", () => {
     }
   }
   assert.equal(ids.size,100);
+});
+
+test("pick one of four: a pull offers four different commons from its pack, the same four every time, and keeps one", () => {
+  let st = G.choosePack(G.trailWord(G.trailWord(crew3(), "p1", 1, "hi"), "p2", 1, "hey"), "p1", 1, 2);
+  const [mine] = G.pulls(st, 1).filter((x) => x.pid === "p1");
+  assert.equal(mine.offer.length, G.OFFER);
+  assert.equal(new Set(mine.offer).size, 4, "four different cards");
+  const pool = G.packDeck(st, "p1", 1, "c").map((c) => c.n);
+  mine.offer.forEach((n) => assert.ok(pool.includes(n), "from the picked pack"));
+  assert.equal(mine.card, mine.offer[0], "until a pick, the first card stands");
+  assert.equal(mine.kept, false); assert.equal(mine.open, true);
+  // Leaving and coming back (or another phone) shows the same four.
+  assert.deepEqual(G.pulls(JSON.parse(JSON.stringify(st)), 1).find((x) => x.pid === "p1").offer, mine.offer);
+  // Keep the third: it's the pull now, on every phone that merges it, and it can't be changed.
+  const kept = G.keep(st, "p1", mine, 2);
+  const after = G.pulls(kept, 1).find((x) => x.pid === "p1");
+  assert.equal(after.card, mine.offer[2]); assert.equal(after.kept, true); assert.equal(after.open, false);
+  assert.deepEqual(after.offer, mine.offer);
+  assert.strictEqual(G.keep(kept, "p1", after, 1), kept, "one pick");
+  assert.equal(G.pulls(G.merge(st, kept), 1).find((x) => x.pid === "p1").card, mine.offer[2]);
+  // Only the winner keeps, only an index 0 to 3, and only before the week goes into their binder.
+  assert.strictEqual(G.keep(st, "p2", mine, 1), st);
+  assert.strictEqual(G.keep(st, "p1", mine, 4), st);
+  const claimed = G.claim(st, "p1", 1);
+  assert.equal(G.pulls(claimed, 1).find((x) => x.pid === "p1").open, false);
+  assert.strictEqual(G.keep(claimed, "p1", mine, 1), claimed);
+  assert.equal(G.binder(claimed, "p1", 1)[mine.offer[0] - 1], 1, "never picked: the first card goes in");
+  assert.equal(G.binder(G.claim(kept, "p1", 1), "p1", 1)[mine.offer[2] - 1], 1, "picked: that card goes in");
+});
+
+test("pick one of four: a prize offers four of its rolled tier, keeps the legendary odds, and an alt picture only where one exists", () => {
+  let draws = 0, leg = 0, shiny = 0;
+  for (let i = 0; i < 400; i++) {
+    let s = G.trailWord(Object.assign(crew3(), { c: "crew" + i }), "p1", 1, "x");
+    if (i % 2) s = G.choosePack(s, "p2", 4, i % 4);
+    s = G.cameTrue(G.seal(s, "p2", "guess"), "p1", 1, "p2");
+    G.prizes(s, 1).forEach((x) => {
+      draws++; if (x.rarity === "l") leg++; if (x.shiny) shiny++;
+      assert.equal(x.offer.length, 4); assert.equal(new Set(x.offer).size, 4);
+      x.offer.forEach((n) => { const c = G.cardNo(n); assert.equal(c.r, x.rarity, "all four share the tier"); if (i % 2) assert.equal(c.m, x.mode, "a pack's four are all remote or all in person"); });
+      if (x.alt) assert.ok(x.card <= 50, "alt art only where there is a second picture");
+      const k = G.keep(s, x.pid, x, 3);
+      const y = G.prizes(k, 1).find((z) => z.pid === x.pid);
+      assert.equal(y.card, x.offer[3]); assert.equal(y.kept, true);
+      assert.ok(!y.alt || y.card <= 50);
+    });
+  }
+  assert.ok(Math.abs(leg / draws - C.ODDS.legendary / 100) < 0.08, `legendary ${leg}/${draws}`);
+  assert.ok(shiny > 0 && shiny <= leg);
+});
+
+test("pick one of four: a prize pick stays in the link through the month after, then leaves", () => {
+  let st = G.trailWord(crew3(), "p1", 1, "x");
+  st = G.cameTrue(G.seal(st, "p1", "We actually do a call"), "p2", 1, "p1");
+  const [x] = G.prizes(st, 1);
+  st = G.keep(st, "p1", x, 1);
+  assert.equal(G.trim(st, 5).p.p1.pp[1]["-"], 1);
+  assert.equal(G.prizes(G.trim(st, 5), 1)[0].card, x.offer[1]);
+  assert.equal(G.trim(st, 9).p.p1.pp, undefined);
 });

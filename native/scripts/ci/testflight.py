@@ -69,6 +69,7 @@ def main():
     a.add_argument("--version", required=True); a.add_argument("--build", required=True)
     a.add_argument("--wait-minutes", type=int, default=45); a.add_argument("--dry-run", action="store_true")
     a.add_argument("--status", action="store_true", help="only read the build's state; change nothing")
+    a.add_argument("--internal", action="store_true", help="What to Test only: leave it with the internal Abs group (no Friends, no beta review)")
     o = a.parse_args()
     notes = what_to_test(o.version, o.build)
     print("What to Test:\n" + notes + "\n")
@@ -105,6 +106,9 @@ def main():
                          "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}})
     if st not in (200, 201): sys.exit(f"What to Test failed: {st} {r}")
     print("What to Test set")
+    if o.internal:
+        print("internal only: not added to Friends, no beta review")
+        return
 
     # 3. Add to the Friends group (public link testers).
     st, r = asc.call("POST", f"/betaGroups/{FRIENDS}/relationships/builds", {"data": [{"type": "builds", "id": build_id}]})

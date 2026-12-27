@@ -56,6 +56,8 @@ async function click(d, label) {
   b.click(); await tick();
 }
 async function type(w, el, value) { el.value = value; el.dispatchEvent(new w.Event("input")); await tick(); }
+// Pulls on a postcard: your own pack (or its four cards) plus the friends' cards in the row.
+const pullsShown = (d) => d.querySelectorAll(".deal-row .pcard").length + d.querySelectorAll(".pbrow .pack-open, .pbrow .four").length;
 async function seat(t, i) { await click(t.d, t.w.SP_PLAY.SEATS[i].label); }
 async function nextDay(t, n = 1) { for (let k = 0; k < n; k++) await click(t.d, "Next day ›"); }
 const lastSend = (t) => t.w.SP_PLAY._p.log[0];
@@ -174,16 +176,35 @@ test("a crew of three plays a whole week, then the week-4 reveal", async () => {
   assert.deepEqual(pcSend.cats.map((c) => "art/" + c).sort(), shown.slice().sort());
   assert.ok(sends.slice(0, -1).every((s) => Boolean(s.bubble.cats) === s.bubble.key.endsWith(".trailhead")), "only invites and postcards carry the crew");
 
-  // The weekly pull: everyone who stamped this week gets one common card, dealt on the postcard.
+  // The weekly pull: everyone who stamped this week opens four common cards on the postcard and keeps one.
+  // Kit is looking: Kit's own pack to open, and the two friends' pulls face down until they pick.
   assert.match(text(t.d), /This week's pulls/);
+  assert.equal(t.d.querySelectorAll(".deal-row .pcard.waiting").length, 2);
+  assert.deepEqual([...t.d.querySelectorAll(".deal-row .who")].map((x) => x.textContent), ["Sam is picking", "Lee is picking"]);
+  await click(t.d, "Open your pack");
+  const four = [...t.d.querySelectorAll(".four-grid .four-pick")];
+  assert.equal(four.length, 4);
+  const names = four.map((b) => b.querySelector(".plate b").textContent);
+  assert.equal(new Set(names).size, 4, "four different cards");
+  four.forEach((b) => { assert.ok(b.querySelector(".pcard").classList.contains("r-c")); assert.ok(b.querySelector(".pill").textContent); });
+  assert.ok(t.d.querySelector(".four .primary").disabled, "nothing to keep until a card is tapped");
+  // Leaving and coming back shows the same four.
+  await click(t.d, "📒 Your binder · 0/100"); // the pull isn't in the binder until it's kept
+  await click(t.d, "← Back to today");
+  assert.deepEqual([...t.d.querySelectorAll(".four-grid .plate b")].map((b) => b.textContent), names);
+  t.d.querySelectorAll(".four-grid .four-pick")[2].click(); await tick();
+  await click(t.d, `Keep ${names[2]}`);
+  assert.ok(!t.d.querySelector(".four"), "one pick");
   const pulled = [...t.d.querySelectorAll(".deal-row .pcard")];
   assert.equal(pulled.length, 3);
-  pulled.forEach((c) => { assert.ok(c.classList.contains("r-c")); assert.ok(c.querySelector(".pill").textContent); });
   const kitsCard = pulled.find((c) => c.querySelector(".who").textContent === "For Kit").querySelector(".plate b").textContent;
-  // The binder (Kit is looking): 100 slots, Kit's pull in color, the rest a "?" with its rarity.
+  assert.equal(kitsCard, names[2]);
+  // The binder (Kit is looking): Kit's cards, then all 100 slots, the rest a "?" with its rarity.
   await click(t.d, "📒 Your binder · 1/100");
   assert.match(text(t.d), /Your binder/);
   assert.match(text(t.d), /1 of 100 cards · Common 1\/60 · Rare 0\/28 · Legendary 0\/12/);
+  assert.equal(t.d.querySelectorAll(".binder .slot").length, 1, "your own cards first");
+  await click(t.d, "Show all 100");
   assert.equal(t.d.querySelectorAll(".binder .slot").length, 100);
   assert.equal(t.d.querySelectorAll(".binder .slot.have").length, 1);
   assert.equal(t.d.querySelector(".binder .slot.have .nm").textContent, kitsCard);
@@ -299,7 +320,7 @@ test("a missed day stays open until Sunday's postcard (catch-up)", async () => {
   assert.match(text(t.d), /Mo: coffee \(late\)/, "a caught-up answer is marked late on the postcard");
   assert.doesNotMatch(text(t.d), /Sam: pinecone \(late\)/);
   assert.doesNotMatch(text(t.d), /Missed a day this week\?.*Thursday bounty/); // Sam did Thursday
-  assert.equal(t.d.querySelectorAll(".deal-row .pcard").length, 2, "the late stamp still counts for Mo's weekly pull");
+  assert.equal(pullsShown(t.d), 2, "the late stamp still counts for Mo's weekly pull");
 
   // Looking back: every day so far, each friend's answers, late ones marked.
   await click(t.d, "🗓 Look back at past days");
@@ -439,13 +460,11 @@ test("the month's guesses stay open: one about each friend, a late joiner, cards
   assert.ok(!t.d.querySelector(".prize"), "no prize card until someone says a guess came true");
   assert.doesNotMatch(text(t.d), /Sam's guess came true/, "nobody vouches for their own guess");
   await clickIn(t.d, "About you", "Lee's guess came true");
-  const line = t.d.querySelector(".prize .owe").textContent;
-  assert.match(line, /^You owe Lee /, "the card says who owes whom");
-  const owed = line.replace(/^You owe Lee /, "");
+  assert.equal(t.d.querySelector(".prize .who").textContent, "Lee is picking", "Lee picks one of four");
   assert.match(text(t.d), /Came true, says You/);
   const said = sends[sends.length - 1].bubble;
   assert.equal(said.caption, "Lee's guess came true");
-  assert.equal(said.sub.replace(/^(Rare|Legendary) card: /, ""), `Sam owes Lee ${owed}`);
+  assert.match(said.sub, /^Lee opens four (rare|legendary) cards Sam owes them$/);
   assert.deepEqual([...t.d.querySelectorAll(".dares .who")].map((x) => x.textContent), ["For You", "For Kit"], "a right guess cancels the dare");
   // Sam swaps the dare once.
   const before = t.d.querySelector(".dares .pcard .plate b").textContent;
@@ -454,8 +473,15 @@ test("the month's guesses stay open: one about each friend, a late joiner, cards
   assert.ok(![...t.d.querySelectorAll("button")].some((b) => b.textContent === "Swap my dare (once)"), "only once");
   assert.equal(sends[sends.length - 1].bubble.caption, "Sam swapped their dare");
   await seat(t, 1);
-  assert.equal(t.d.querySelector(".prize .owe").textContent, `Sam owes you ${owed}`, "Lee's phone shows the same card");
-  sendBarHolds(t.d, "Send the postcard to the chat");
+  t.d.querySelector(".prize .pack-open").click(); await tick();
+  assert.equal(t.d.querySelectorAll(".prize .four-pick").length, 4);
+  t.d.querySelectorAll(".prize .four-pick")[1].click(); await tick();
+  t.d.querySelector(".prize .four .primary").click(); await tick();
+  const line = t.d.querySelector(".prize .owe").textContent;
+  assert.match(line, /^Sam owes you /, "the kept card says who owes whom");
+  const owed = line.replace(/^Sam owes you /, "");
+  assert.ok(owed);
+  await click(t.d, "Send the postcard to the chat"); // the pick goes out with Lee's next message
   await seat(t, 0);
 
   // Week 6 Wednesday: Kit still sees what's owed, and seals month 2's guesses; week 8 reveals only month 2's.
@@ -523,7 +549,7 @@ test("a Thursday kickoff has that day's bounty on the trailhead, with a catch-up
   assert.match(text(t.d), /First-day words/);
   assert.match(text(t.d), /Sam: acorn · Mo: tea \(late\)/);
   assert.match(text(t.d), /Thursday words.*Sam: coffee/);
-  assert.equal(t.d.querySelectorAll(".deal-row .pcard").length, 2, "the first-day bounty earns Mo's weekly pull");
+  assert.equal(pullsShown(t.d), 2, "the first-day bounty earns Mo's weekly pull");
   await click(t.d, "🗓 Look back at past days");
   const day = (label) => [...t.d.querySelectorAll(".pday")].find((x) => x.querySelector(".pdh b").textContent === label);
   assert.match(day("First-day bounty").textContent, /Thu Dec 17/);

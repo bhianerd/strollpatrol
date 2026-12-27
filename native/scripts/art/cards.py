@@ -298,6 +298,63 @@ SCENES = {
  "dare-15": scene("purple", cat("blue", 30, 54, 0.42, f="flat"), prop("oops", 150, 66, .9), HOST()),
 }
 
+PROPS["boat"] = P("M-26 4 h52 l-10 14 h-32 Z", "#fffaf0") + P("M-2 2 v-30 l22 26 Z", "#fffaf0") + L_("M-2 2 v-30")
+# Cards 51 to 100 (the four trail packs): their own scenes, so no card repeats another's picture.
+SCENES.update({
+ # Trail Mail and Twin Trails (remote)
+ "card-51": scene("dusk", prop("sun", 150, 120, 1), cat("tux", 16, 60, 0.38, f="happy"), cat("orange", 184, 60, 0.38, f="happy"), prop("polaroid", 112, 70, .7, -12), prop("polaroid", 188, 70, .7, 10)),
+ "card-52": scene("day", prop("owl", 222, 70, 1.1), cat("blue", 40, 52, f="shock"), prop("phone", 170, 132, .7, 12), N(196, 104, .7), prop("quest", 252, 120, .6)),
+ "card-53": scene("cabin", cat("calico", 30, 60, 0.4, f="happy"), prop("laptop", 196, 136, 1), prop("frame", 226, 50, .7), T_(196, 140, ":-)", 14, O)),
+ "card-54": scene("cabin", cat("siamese", 40, 58, 0.4, f="sing"), prop("megaphone", 150, 116, .8, -10), prop("cloud", 222, 44, .5), prop("sun", 244, 52, .35)),
+ "card-55": scene("night", cat("black", 40, 52, f="smirk"), prop("phone", 196, 120, 1), prop("clapper", 230, 58, .6, 8), prop("bubble", 150, 44, .7)),
+ "card-56": scene("morning", prop("mailbox", 226, 116, 1.1), prop("letter", 168, 128, .7, 10), prop("map", 150, 60, .6, -8), cat("brown", 30, 52, f="happy")),
+ "card-57": scene("day", prop("hourglass", 222, 104, 1), cat("tux", 40, 52, acc="camera", f="shock"), prop("juice", 252, 150, .6), prop("bang", 182, 60, .6)),
+ "card-58": scene("peaks", prop("polaroid", 210, 106, 1.1, 8), prop("glasses", 210, 98, .6), cat("calico", 30, 52, f="shock"), prop("quest", 262, 56, .6)),
+ "card-59": scene("cabin", cat("orange", 36, 56, f="shock"), prop("bell", 206, 120, 1, -12), prop("headphones", 150, 150, .6, -10), prop("quest", 252, 120, .6)),
+ "card-60": scene("morning", prop("sun", 150, 54, .8), cat("white", 16, 62, 0.38, f="sleep"), cat("siamese", 184, 62, 0.38, f="happy"), prop("mug", 92, 150, .6), prop("polaroid", 212, 150, .6, 10)),
+ "card-61": scene("night", prop("sign", 226, 126, .9), cat("brown", 40, 52, acc="stick", f="shock"), prop("phone", 184, 70, .6, 14), prop("quest", 120, 40, .6)),
+ "card-62": scene("peaks", cat("blue", 30, 52, acc="binoculars", f="happy"), prop("phone", 196, 112, .9, -8), prop("palette", 240, 150, .7), prop("sparkle", 250, 60, .6)),
+ "card-63": scene("night", prop("fire", 150, 146, .9), cat("calico", 16, 54, 0.4, f="sing"), capy_(170, 54, 0.4, "happy"), prop("phone", 150, 70, .6), prop("bubble", 150, 36, .5)),
+ "card-64": scene("cabin", prop("tv", 150, 52, .7), prop("clapper", 150, 140, .8, 8), cat("white", 20, 62, 0.38, f="flat"), capy_(176, 70, 0.36, "smirk")),
+ "card-65": scene("cabin", cat("orange", 30, 56, f="shock"), prop("laptop", 220, 148, .8), prop("box", 168, 150, .6), prop("box", 168, 122, .55, 6), prop("box", 168, 98, .5, -6)),
+ "card-66": scene("night", prop("owl", 232, 64, .9), cat("black", 30, 52, f="sing"), prop("headphones", 80, 76, 1.2), prop("megaphone", 196, 128, .8, -12), N(160, 70, .7)),
+ "card-67": scene("dusk", cat("siamese", 30, 52, f="smirk"), prop("laptop", 206, 140, .9), prop("quest", 196, 56, .8), prop("trophy", 256, 90, .6)),
+ "card-68": scene("peaks", cat("tux", 26, 52, acc="camera", f="happy"), prop("polaroid", 176, 104, .6, -10), prop("polaroid", 216, 112, .6, 4), prop("polaroid", 256, 100, .6, 12), prop("palette", 216, 160, .5)),
+ "card-69": scene("morning", cat("calico", 30, 52, acc="sunhat", f="happy"), prop("notepad", 200, 118, 1, -6), prop("sprout", 254, 140, .6), prop("palette", 238, 64, .5)),
+ "card-70": scene("night", prop("fire", 150, 150, .8), cat("white", 16, 62, 0.38, f="sleep"), capy_(176, 62, 0.38, "happy"), prop("book", 150, 96, .7), prop("zzz", 80, 50, .6)),
+ "card-71": scene("dusk", prop("laptop", 196, 134, 1.1), prop("popcorn", 250, 140, .6), prop("ticket", 196, 60, .7, -8), cat("brown", 26, 52, f="happy")),
+ "card-72": scene("day", cat("blue", 30, 52, acc="backpack", f="happy"), prop("phone", 186, 112, .8, 10), prop("pin", 240, 80, .8), prop("map", 236, 150, .7)),
+ "card-73": scene("night", prop("laptop", 150, 146, 1), prop("trophy", 150, 70, .8), cat("tux", 4, 64, 0.36, f="happy"), capy_(188, 64, 0.36, "happy"), prop("partyhat", 52, 54, .5, -10), prop("sparkle", 250, 50, .6)),
+ "card-74": scene("cabin", prop("pan", 150, 140, .9), prop("laptop", 150, 76, .7), cat("tux", 4, 64, 0.38, f="happy"), cat("orange", 196, 64, 0.38, f="smirk"), prop("bowl", 250, 50, .5)),
+ "card-75": scene("morning", prop("calendar", 150, 104, 1), cat("siamese", 6, 60, 0.38, f="happy"), capy_(190, 64, 0.36, "happy"), prop("polaroid", 120, 164, .5, -10), prop("polaroid", 180, 164, .5, 8)),
+ # Pinecone Parade and Lantern Legends (in person)
+ "card-76": scene("day", cat("orange", 30, 52, acc="stick", f="happy"), prop("map", 200, 104, 1, -6), prop("pin", 232, 80, .6), prop("plate", 214, 156, .7)),
+ "card-77": scene("day", prop("sign", 150, 120, .8), cat("tux", 6, 60, 0.38, f="happy"), cat("white", 190, 60, 0.38, f="shock"), prop("glasses", 150, 56, .6)),
+ "card-78": scene("dusk", ground_stump(206, 150, 90), prop("scroll", 206, 112, .8, 8), cat("siamese", 26, 52, f="sing"), prop("sparkle", 254, 60, .6)),
+ "card-79": scene("day", cat("calico", 26, 52, f="happy"), prop("palette", 200, 76, .8), prop("bouquet", 214, 138, .8), prop("sprout", 258, 150, .6)),
+ "card-80": scene("cabin", prop("cup", 116, 150, .6), prop("mug", 184, 150, .6), prop("notepad", 150, 66, .7, -8), cat("tux", 0, 64, 0.38, f="happy"), cat("white", 196, 64, 0.38, f="smirk")),
+ "card-81": scene("peaks", cat("blue", 16, 58, 0.4, f="flat"), capy_(176, 58, 0.4, "flat"), prop("dots", 150, 50, .8), prop("notepad", 150, 152, .6, 6)),
+ "card-82": scene("morning", cat("orange", 30, 52, f="shock"), prop("box", 210, 142, 1), prop("lemon", 196, 112, .5, -20), prop("juice", 236, 112, .5), prop("bang", 160, 60, .6)),
+ "card-83": scene("day", prop("sign", 196, 120, 1), prop("sign", 248, 128, .7, -14), cat("brown", 26, 52, acc="map", f="shock"), prop("quest", 220, 50, .6)),
+ "card-84": scene("night", prop("lantern", 46, 70, .7), cat("black", 74, 56, 0.4, f="smirk"), capy_(176, 70, 0.36, "shock"), f'<path d="M190 176 q30 -20 60 0 Z" fill="#1a1314" opacity=".35"/>'),
+ "card-85": scene("day", prop("puzzle", 200, 148, .9, 10), prop("palette", 240, 86, .6), cat("white", 30, 52, f="happy"), prop("sparkle", 160, 70, .5)),
+ "card-86": scene("morning", prop("plate", 196, 150, 1.1), prop("lemon", 182, 140, .4), prop("face", 232, 76, .6), cat("siamese", 30, 52, f="happy"), prop("cup", 120, 154, .5)),
+ "card-87": scene("day", E_(196, 150, 66, 18, SKY), prop("boat", 176, 136, .7, -6), prop("boat", 222, 140, .6, 8), prop("flag", 256, 108, .6), cat("tux", 26, 52, f="shock")),
+ "card-88": scene("cabin", prop("book", 200, 140, 1), prop("book", 208, 104, .7, -10), prop("glasses", 200, 70, .6), cat("blue", 30, 56, f="happy")),
+ "card-89": scene("day", prop("frame", 150, 58, .8), cat("orange", 6, 62, 0.38, f="sing"), cat("calico", 190, 62, 0.38, f="sing", flip=True), prop("palette", 150, 156, .6)),
+ "card-90": scene("cabin", prop("box", 206, 144, 1), prop("sock", 200, 98, .6, 14), prop("quest", 250, 70, .6), cat("calico", 30, 56, f="shock")),
+ "card-91": scene("morning", cat("orange", 26, 52, f="happy", hat=True), prop("pan", 196, 92, .8), prop("plate", 200, 150, .9), prop("juice", 256, 140, .5), T_(196, 98, "A", 12, "#c96f26")),
+ "card-92": scene("day", cat("siamese", 26, 52, acc="sunhat", f="happy"), prop("sprout", 196, 120, 1), prop("notepad", 252, 130, .6, 10), prop("sparkle", 240, 60, .5)),
+ "card-93": scene("cabin", prop("table", 150, 150, .9), prop("frame", 110, 120, .6), prop("trophy", 190, 118, .6), prop("ticket", 150, 60, .6, -8), cat("white", 196, 26, 0.36, f="happy")),
+ "card-94": scene("night", prop("lantern", 160, 70, .6), prop("lantern", 210, 56, .6), prop("lantern", 260, 76, .6), cat("tux", 20, 52, acc="camera", f="happy")),
+ "card-95": scene("cabin", prop("trophy", 150, 70, .9), prop("dice", 150, 150, .7, 12), cat("black", 0, 64, 0.38, f="smirk"), cat("white", 196, 64, 0.38, f="shock")),
+ "card-96": scene("peaks", prop("map", 210, 126, 1.1), prop("pin", 186, 104, .45), prop("pin", 214, 96, .45), prop("pin", 240, 110, .45), cat("brown", 20, 52, acc="backpack", f="happy"), prop("quest", 250, 50, .6)),
+ "card-97": scene("night", prop("table", 150, 146), prop("candle", 150, 122), prop("scroll", 150, 60, .6), prop("plate", 100, 138, .6), prop("plate", 200, 138, .6), cat("calico", 10, 64, 0.34, f="happy"), cat("tux", 196, 64, 0.34, f="happy")),
+ "card-98": scene("peaks", prop("flag", 150, 60, .9), prop("dice", 150, 156, .6, -10), cat("orange", 0, 66, 0.36, f="happy"), capy_(104, 70, 0.34, "happy"), cat("black", 196, 66, 0.36, f="sing")),
+ "card-99": scene("night", prop("tent", 80, 140, .9), prop("tent", 220, 140, .9), prop("tv", 150, 70, .6), prop("popcorn", 150, 156, .5), cat("white", 110, 100, 0.3, f="sleep"), prop("zzz", 250, 70, .5)),
+ "card-100": scene("cabin", prop("book", 150, 146, 1), prop("polaroid", 118, 70, .6, -12), prop("polaroid", 182, 70, .6, 10), cat("calico", 4, 66, 0.36, f="happy"), cat("tux", 196, 66, 0.36, f="happy"), prop("heart", 150, 46, .5)),
+})
+
 if __name__ == "__main__" or True:
     import re
     for name, s in SCENES.items():
