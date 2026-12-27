@@ -311,7 +311,7 @@ def play(sim, start, days):
             if week == 1:
                 SECRET = "A small honest answer from {} for week 1."
                 sim.step(d.isoformat(), "Friend 2", "swap stays shut", seat("Friend 2") + f'if (document.querySelector("#app .swap") || document.getElementById("app").innerText.includes({json.dumps(SECRET.format(NAMES["You"]))})) throw new Error("a vulnerable answer shows to Mo");')
-                sim.step(d.isoformat(), "You", "vulnerable swap", seat("You") + has("You went there") + has(SECRET.format(NAMES["Friend 3"])) + 'document.querySelector("#app .swap").scrollIntoView({ block: "center" }); await sleep(400);')
+                sim.step(d.isoformat(), "You", "vulnerable swap", seat("You") + hasText("You went there") + has(SECRET.format(NAMES["Friend 3"])) + 'document.querySelector("#app .swap").scrollIntoView({ block: "center" }); await sleep(400);')
                 sim.shot("campfire-swap")
             sim.step(d.isoformat(), "You", "scroll postcard", "window.scrollTo(0, document.documentElement.scrollHeight); await sleep(600);")
             sim.shot(f"{tag}-bottom")
