@@ -164,8 +164,9 @@ def main():
     subprocess.run(["xcrun", "simctl", "terminate", o.udid, APP], capture_output=True)
     subprocess.run(["xcrun", "simctl", "launch", o.udid, APP], capture_output=True, check=True)
     time.sleep(4)
-    # The Playground page starts itself from the JS clock, so set the start day on the page too.
-    sim.js(f"await SP_PLAY.start({{ today: {json.dumps(o.start)} }}); return 'ok';")
+    # The Playground page starts itself from the JS clock, so set the start day on the page too. The first
+    # answer waits for the app and its web view to load, which can take over 30 s on a busy cloud Mac.
+    sim.js(f"await SP_PLAY.start({{ today: {json.dumps(o.start)} }}); return 'ok';", timeout=150)
     video = subprocess.Popen(["xcrun", "simctl", "io", o.udid, "recordVideo", "--codec=h264", "--force", os.path.join(out, "run.mp4")],
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(2); sim.t0 = time.time()
