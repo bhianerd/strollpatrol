@@ -623,25 +623,28 @@
     const { week } = beatNow(); const [tag, cls] = weekTag(week);
     const qs = G.fireQuestions(S.st, week, mineWeek(week));
     const my = mineWeek(week); const d = S.draft;
-    if (d.q == null) d.q = 0;
     const done = G.who(S.st, week, "a");
     if (my.a) {
       return h("section", {}, hero("react-capy-plain-sleep.png", "Campfire", "Your answer is by the fire. Sunday's postcard opens tomorrow.", tag, cls),
         faces(done, `${joinNames(namesOf(S.st, done))} sat by the fire`), sent("campfire", "Sent."),
-        h("div", { class: "card" }, h("p", { class: "sub" }, qs[my.q]), h("p", { class: "quote" }, my.a), h("p", { class: "fine" }, my.ok ? "This goes on Sunday's postcard." : "Just for you. It stays off the postcard.")));
+        h("div", { class: "card" }, h("p", { class: "sub" }, qs[my.q]), h("p", { class: "quote" }, my.a), h("p", { class: "fine" }, my.go ? "Sealed until Sunday. Only friends who went there too will see it." : my.ok ? "This goes on Sunday's postcard." : "Just for you. It stays off the postcard.")));
     }
     const ta = h("textarea", { maxLength: C.CAMPFIRE_LIMIT, value: d.a || "", placeholder: "Take your time", oninput: (e) => { d.a = e.target.value; } });
     const ok = h("input", { type: "checkbox", checked: d.ok !== false, onchange: (e) => { d.ok = e.target.checked; } });
+    const deep = d.q === 2;
     return h("section", {},
       hero("react-capy-plain-sleep.png", "Campfire", "Pick one. Answer as much or as little as you like.", tag, cls),
       faces(done, `${joinNames(namesOf(S.st, done))} sat by the fire`),
-      h("div", { class: "chips col" }, qs.map((q, i) => h("button", { class: d.q === i ? "sel" : "", onclick: () => { if (i !== d.q) d.ok = i !== 2; d.q = i; render(); } }, ["Light", "Personal", "Vulnerable"][i] + " · " + q))),
+      h("div", { class: "chips col" }, qs.map((q, i) => h("button", { class: d.q === i ? "sel" : "", onclick: () => { d.q = i; render(); } }, ["Light", "Personal", "Vulnerable"][i] + " · " + q,
+        i === 2 ? h("span", { class: "why" }, "Only opens if someone else goes there too") : null))),
+      d.q == null ? h("p", { class: "fine" }, "You can also skip today.") : [
       ta, counted(ta, C.CAMPFIRE_LIMIT),
-      h("label", { class: "opt" }, ok, h("span", {}, "Share my answer with the crew on Sunday’s postcard")),
+      h("label", { class: "opt" }, ok, h("span", {}, deep ? "I’ll go there if you do: on Sunday, swap answers with friends who picked Vulnerable too" : "Share my answer with the crew on Sunday’s postcard")),
       h("button", { class: "primary", onclick: () => { if (ta.value.trim()) send(G.campfire(S.st, S.me, week, { q: d.q, text: ta.value, ok: ok.checked }), "campfire"); } }, "Add to the fire"),
-      h("p", { class: "fine" }, "Leave unchecked to keep the answer on this device. You can also skip today."));
+      h("p", { class: "fine" }, (deep ? "If nobody else does, yours isn't shown to anyone. Leave unchecked to keep it on this device, without swapping." : "Leave unchecked to keep the answer on this device.") + " You can also skip today.")]);
   }
 
+  const STILL_COMING = "Their answer hasn't reached this phone yet.";
   function postcard() {
     const week = beatNow().week - (S.previous ? 1 : 0); const pc = G.postcard(S.st, week); const [tag, cls] = weekTag(week);
     const r = G.forkResult(S.st, week); const p = pc.place;
@@ -650,6 +653,12 @@
     if (pc.firstWords.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "First-day words"), h("p", {}, pc.firstWords.map((w) => `${G.nameOf(S.st, w.pid)}: ${w.word}${G.isLate(S.st, w.pid, week, "d") ? " (late)" : ""}`).join(" · "))));
     if (pc.words.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Thursday words"), h("p", {}, pc.words.map((w) => `${G.nameOf(S.st, w.pid)}: ${w.word}${G.isLate(S.st, w.pid, week, "b") ? " (late)" : ""}`).join(" · "))));
     pc.lines.forEach((l) => rows.push(h("div", { class: "pbrow" }, h("b", {}, l.name, G.isLate(S.st, l.pid, week, "a") ? h("span", { class: "late" }, "late") : null), h("p", { class: "fine", style: "text-align:left" }, l.q), h("p", { class: "quote" }, l.text))));
+    const swap = G.swapped(S.st, week, S.me);
+    if (swap) rows.push(h("div", { class: "pbrow swap" }, h("b", {}, "You went there"),
+      swap.length ? [h("p", { class: "fine", style: "text-align:left" }, `So did ${joinNames(swap.map((x) => x.name))}. Only friends who put in a vulnerable answer see this part.`),
+        swap.map((x) => h("div", {}, h("p", { class: "fine", style: "text-align:left" }, x.q ? `${x.name} · ${x.q}` : x.name), h("p", { class: "quote" }, x.text || STILL_COMING)))]
+        : h("p", { class: "fine", style: "text-align:left" }, "Yours stayed with you this week."),
+      mineWeek(week).hidden ? null : [h("p", { class: "fine", style: "text-align:left" }, "You · " + G.fireQuestions(S.st, week, mineWeek(week))[mineWeek(week).q]), h("p", { class: "quote" }, mineWeek(week).a)]));
     const pl = G.pulls(S.st, week);
     if (pl.length) {
       const mine = pl.find((x) => x.pid === S.me && x.open);
@@ -974,7 +983,9 @@
       day("Fork in the trail", G.addDays(sunday, -2), G.addDays(sunday, -2),
         [...linesFor("f", (x) => `picked ${pl[x.f] ? pl[x.f].name : "a way"}`), ...a.filter((x) => x.u).map((x) => lineOf(x.pid, w, "f", (x.personal ? G.prompt(st, w, "PERSONAL") : C.FORK.uphill) + " " + x.u))], "fork", inDays(G.addDays(sunday, -2), G.addDays(sunday, -2))),
       day("Campfire", sat, sat,
-        out ? [...pc.lines.map((l) => lineOf(l.pid, w, "a", l.q + " " + l.text)), mineA.a && !mineA.ok ? h("p", { class: "fine", style: "text-align:left" }, `Yours, just for you: ${mineA.a}`) : null]
+        out ? [...pc.lines.map((l) => lineOf(l.pid, w, "a", l.q + " " + l.text)),
+          ...(G.swapped(st, w, S.me) || []).map((l) => lineOf(l.pid, w, "a", l.text ? l.q + " " + l.text : STILL_COMING)),
+          mineA.a && mineA.go && (G.swapped(st, w, S.me) || []).length ? lineOf(S.me, w, "a", mineA.a) : mineA.a && !mineA.ok ? h("p", { class: "fine", style: "text-align:left" }, `Yours, just for you: ${mineA.a}`) : null]
           : [faces(G.who(st, w, "a"), `${joinNames(namesOf(st, G.who(st, w, "a")))} sat by the fire`), mineA.a ? lineOf(S.me, w, "a", mineA.a) : null], "campfire", inDays(sat, sat)),
       day("Postcard", sunday, sunday, out ? [
         h("p", { class: "fine", style: "text-align:left" }, `Postcard from ${pc.place.name}.`),

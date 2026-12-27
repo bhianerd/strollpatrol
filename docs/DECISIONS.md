@@ -304,3 +304,12 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Same four:** the four come from the same seed as the old single draw, so every phone agrees and leaving doesn't reroll. The first of the four is the card the single draw always gave, so an unpicked draw from an older build or a skipped pick keeps that card.
 - **Where the pick lives:** in the winner's own entry (`pk` on the week, `pp` for a month's prizes), sent with their next message. It can be made until the week or month goes into their binder; last week's open pick waits on the daily screens until then.
 - **Unchanged:** tiers, the 75/25 rare and legendary odds, alt-art odds (now only on legendaries that have a second picture), dares. No reset of past pulls.
+
+## 2026-12-27: "I'll go there if you do" (1.3.0, build 29)
+
+- **Ask (Abs):** people will pick the safe campfire question by default; give them a reason to pick the vulnerable one.
+- **What:** a vulnerable answer opens on Sunday only to friends who put one in too. With no match it isn't shown to anyone, and its writer sees "Yours stayed with you this week." No question is preselected. Vulnerable answers no longer go on the whole crew's postcard.
+- **No better cards for it:** a reward for depth invites fake depth, and a special pull would show the crew who picked it. Friends who picked Light or Personal are told nothing about the swap.
+- **How:** `go: 1` on the week's answers, with `ok: 0`. The text rides in the link like a sealed guess, hidden by the screens and not encrypted; after the week ends without a match, new links leave it out. Unticking keeps the text off the link as before, and shuts the swap for that person too.
+- **Older builds** never show a `go` answer, and drop its text when they send the trail on (the core puts it back from any copy that has it). A friend who is missing the text sees "Their answer hasn't reached this phone yet."
+- **Known limit:** someone unmatched can tell that nobody else went there, which in a crew of two names the other person.

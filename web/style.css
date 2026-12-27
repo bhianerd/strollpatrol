@@ -25,6 +25,7 @@ textarea{resize:none;min-height:84px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
 .chips.col{flex-direction:column;align-items:stretch}
 .chips button{border:1px solid #ddd;background:#fff;border-radius:999px;padding:8px 12px;font:inherit;font-size:14px;text-align:left;color:var(--ink)}
+.chips button .why{display:block;font-size:12px;opacity:.75;margin-top:2px}
 .chips button.sel{background:var(--forest);color:#fff;border-color:var(--forest)}
 .primary{width:100%;background:var(--forest);color:#fff;border:0;border-radius:14px;padding:14px;font:inherit;font-weight:600;font-size:17px;margin-top:6px}
 .primary:disabled{opacity:.4}

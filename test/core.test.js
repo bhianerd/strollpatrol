@@ -508,6 +508,8 @@ test("six trail stages, shared prompts, optional depth and legacy postcards", as
   st = G.trailWord(st, "p2", 1, "a prank", "j");
   assert.deepEqual(G.stampedIn(st, 1), ["p1", "p2"]);
   st = G.campfire(st, "p3", 1, { q: 2, text: "old answer", ok: true });
+  Object.assign(st.p.p3.w[1], { ok: 1 }); // as builds before 29 saved a shared vulnerable answer
+  delete st.p.p3.w[1].go;
   delete st.p.p3.w[1].deep;
   assert.equal(G.postcard(st, 1).lines[0].q, C.CAMPFIRE[0][2]);
   st = G.campfire(st, "p1", 1, { q: 2, text: "local answer", ok: false });
@@ -588,4 +590,25 @@ test("pick one of four: a prize pick stays in the link through the month after, 
   assert.equal(G.trim(st, 5).p.p1.pp[1]["-"], 1);
   assert.equal(G.prizes(G.trim(st, 5), 1)[0].card, x.offer[1]);
   assert.equal(G.trim(st, 9).p.p1.pp, undefined);
+});
+
+test("campfire swap: matched only, left out of links after an unmatched week, survives an older build", async () => {
+  const say = (st, pid, q, ok = true) => G.campfire(st, pid, 1, { q, text: "from " + pid, ok });
+  const alone = say(say(crew3(), "p1", 2), "p2", 1);
+  assert.deepEqual(G.swapped(alone, 1, "p1"), []);
+  assert.equal(G.swapped(alone, 1, "p2"), null);
+  assert.deepEqual(G.postcard(alone, 1).lines.map((l) => l.pid), ["p2"], "never on the crew's postcard");
+  assert.equal(G.swapped(say(alone, "p3", 2, false), 1, "p3"), null, "kept to yourself means no peeking");
+  assert.deepEqual(G.swapped(say(alone, "p3", 2, false), 1, "p1"), []);
+  const link = async (st, week) => X.decode(await X.encodeForLink(st, week, G));
+  assert.equal((await link(alone, 1)).p.p1.w[1].a, "from p1");
+  assert.notEqual((await link(alone, 2)).p.p1.w[1].a, "from p1", "unmatched text leaves the link once the week is over");
+  const both = say(alone, "p3", 2);
+  assert.deepEqual(G.swapped(both, 1, "p1").map((x) => [x.pid, x.text]), [["p3", "from p3"]]);
+  assert.equal((await link(both, 2)).p.p1.w[1].a, "from p1");
+  // An older build blanks the text but keeps the mark; a copy that still has it puts it back.
+  const old = JSON.parse(JSON.stringify(both)); Object.assign(old.p.p1.w[1], { a: "Kept on the original device", hidden: 1, q: 0 });
+  assert.deepEqual(G.swapped(old, 1, "p3"), [{ pid: "p1", name: "Sam", q: null, text: null }]);
+  assert.equal(G.swapped(G.merge(old, both), 1, "p3")[0].text, "from p1");
+  assert.equal(G.swapped(G.merge(both, old), 1, "p3")[0].text, "from p1");
 });

@@ -6,7 +6,7 @@ Stroll Patrol runs inside Apple Messages. You can play with a nickname. The game
 
 ## What your group receives
 
-When you play, Stroll Patrol puts game data into interactive messages. This includes the crew and player identifiers, nicknames, cats, answers, votes, predictions, cards and voice stamp references used to keep the trail in sync. Some items are hidden in the interface until a later day. They may already be in the message. Only enter information you are comfortable sharing with everyone who can access the message, including anyone it is forwarded to. Choosing to leave a line off the postcard controls what is displayed on the card.
+When you play, Stroll Patrol puts game data into interactive messages. This includes the crew and player identifiers, nicknames, cats, answers, votes, predictions, cards and voice stamp references used to keep the trail in sync. Some items are hidden in the interface until a later day. They may already be in the message. Only enter information you are comfortable sharing with everyone who can access the message, including anyone it is forwarded to. Choosing to leave a line off the postcard controls what is displayed on the card. A Vulnerable campfire answer you agree to swap is one of these hidden items: it travels in the message and the game shows it only to friends who also put one in. If you leave the box unchecked, the answer is not put in the message.
 
 The photo picker places the photo you select in Messages for you to send separately. Stroll Patrol does not upload it to a developer photo server.
 

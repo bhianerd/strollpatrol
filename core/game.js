@@ -16,6 +16,8 @@
 // answers: { t: trail word, b: bounty word, d: the first-day bounty word (week 1 only, a Thursday kickoff),
 //            f: fork vote 0|1, u: uphill line, q: campfire question 0-2,
 //            a: campfire answer, ok: 1 if the writer OK'd it for the postcard,
+//            go: 1 on a vulnerable answer that opens on Sunday only to friends who put one in too (ok stays 0),
+//            hidden: 1 when `a` was left out of the link this copy came from,
 //            l: the steps answered late, from the catch-up ("t", "b", "d", "f", "a" in any order),
 //            pack: the trail pack picked for the week, pk: which of the pull's four cards they kept,
 //            v: voice stamps { [day number since kickoff]: [record id, seconds] } }
@@ -201,7 +203,20 @@
   const uphill = (st, pid, week, line) => edit(st, pid, (e) => { wk(e, week).personal = 1; wk(e, week).u = clean(line, C.FORK.limit); });
   function campfire(st, pid, week, { q, text, ok }) {
     if (![0, 1, 2].includes(q)) throw new Error("bad question");
-    return edit(st, pid, (e) => { const w = wk(e, week); w.deep = 1; w.q = q; w.a = clean(text, C.CAMPFIRE_LIMIT); w.ok = ok ? 1 : 0; });
+    return edit(st, pid, (e) => {
+      const w = wk(e, week); w.deep = 1; w.q = q; w.a = clean(text, C.CAMPFIRE_LIMIT);
+      // Vulnerable never goes on the whole crew's postcard: saying yes puts it in the swap below instead.
+      w.ok = ok && q !== 2 ? 1 : 0;
+      if (ok && q === 2) w.go = 1; else delete w.go;
+    });
+  }
+  // "I'll go there if you do": the friends whose vulnerable answers open to `pid` on Sunday. Null unless pid
+  // put one in too; empty when nobody else did. An answer this phone never received (an older build left it
+  // out of the link) has text null.
+  function swapped(st, week, pid) {
+    const all = answers(st, week).filter((x) => x.a && x.go);
+    if (!all.some((x) => x.pid === pid)) return null;
+    return all.filter((x) => x.pid !== pid).map((x) => ({ pid: x.pid, name: nameOf(st, x.pid), q: x.hidden ? null : fireQuestions(st, week, x)[x.q], text: x.hidden ? null : x.a }));
   }
 
   // A guess came true: on its reveal Sunday a friend vouches for someone else's guess (never their own).
@@ -519,7 +534,7 @@
 
   const api = {
     MAX_CREW, beatOn, isRevealWeek, firstDayBounty, firstBounty, monthOf, revealWeekOf, guessWindow, guessOf, firstSunday, addDays, daysBetween, weekday, forkPlaces, placeOrder,
-    packNames, choosePack, packDeck, newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, keep, OFFER, binder, claim, cardNo, stampedIn, prompt, fireQuestions, trailQuestion, trailWord, bounty, vote, uphill, late, isLate, campfire, voice, voiceKey, voices, dayNo, VOICE_MAX,
+    packNames, choosePack, packDeck, newCrew, join, seal, sealAbout, aboutOf, guessesIn, cameTrue, vouchers, prizes, dares, swapDare, lineFor, pulls, keep, OFFER, binder, claim, cardNo, stampedIn, prompt, fireQuestions, trailQuestion, trailWord, bounty, vote, uphill, late, isLate, campfire, swapped, voice, voiceKey, voices, dayNo, VOICE_MAX,
     pids, crew, nameOf, who, sealed, freeCats, answers, forkResult, postcard, merge, trim, hash, me,
   };
   root.SP_GAME = api;
