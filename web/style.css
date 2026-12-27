@@ -21,12 +21,7 @@ h2{margin:4px 0 2px;font-size:20px;color:var(--forest)}
 .fld{display:block;font-size:13px;color:var(--muted);margin:0 0 10px}
 .fld input,textarea{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;padding:10px 12px;border:1px solid #ddd;border-radius:12px;background:#fff}
 textarea{resize:none;min-height:84px}
-.count{font-size:12px;color:var(--muted);text-align:right;margin-top:-6px;margin-bottom:8px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
-.chips.col{flex-direction:column;align-items:stretch}
-.chips button{border:1px solid #ddd;background:#fff;border-radius:999px;padding:8px 12px;font:inherit;font-size:14px;text-align:left;color:var(--ink)}
-.chips button .why{display:block;font-size:12px;opacity:.75;margin-top:2px}
-.chips button.sel{background:var(--forest);color:#fff;border-color:var(--forest)}
+.count{font-size:12px;color:var(--muted);text-align:right;margin-top:4px;margin-bottom:8px}
 .primary{width:100%;background:var(--forest);color:#fff;border:0;border-radius:14px;padding:14px;font:inherit;font-weight:600;font-size:17px;margin-top:6px}
 .primary:disabled{opacity:.4}
 .ghost{width:100%;background:none;border:0;color:var(--forest);padding:12px;font:inherit;font-size:15px}
@@ -38,8 +33,6 @@ textarea{resize:none;min-height:84px}
 .vote button.sel{border-color:var(--forest);outline:2px solid var(--forest)}
 .vote .vf{display:flex;justify-content:center;min-height:26px;margin-top:4px}
 .vote .vf img{width:24px;height:24px;border-radius:50%;margin:0 -3px;background:#f3eee6}
-.opt{display:flex;gap:10px;align-items:flex-start;font-size:14px;padding:6px 0 10px;color:var(--ink)}
-.opt input{width:20px;height:20px;margin:0;flex:none}
 .card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px;margin:10px 0}
 .pc img.front{width:100%;border-radius:12px;display:block}
 .scene{position:relative}
@@ -269,3 +262,35 @@ body.compact #app{padding-top:10px}
 .pack-choice{margin-top:14px}.pack-choice h3{margin:0 0 2px}
 .binder-empty{margin:14px 0 0}
 .picknote .pack-open .stack{width:90px;height:120px}.picknote .pack-open img{width:120px}
+
+/* Saturday's campfire: three depths that get warmer, then one question on its own. */
+.fire{--glow:#fffaf0;--lvl:var(--forest)}
+.fire .d1{--glow:#fdeedd;--lvl:#8a4f10}
+.fire .d2{--glow:#f8d9b4;--lvl:#7a3a0c}
+.lvl{display:block;font-size:13px;font-weight:700;color:var(--lvl)}
+.depths{display:grid;gap:10px;margin:12px 0}
+.depth{display:block;width:100%;border:1px solid var(--line);border-radius:16px;background:var(--glow);padding:14px;font:inherit;text-align:left;color:var(--ink)}
+.depth:active{border-color:var(--lvl)}
+.depth .q{display:block;margin-top:4px;font-size:17px;line-height:1.35}
+.depth .why{display:block;margin-top:6px;font-size:13px;color:#5f5048}
+.asked{background:var(--glow);border-radius:16px;padding:14px;margin-bottom:12px}
+.asked .q{margin:4px 0 0;font-size:20px;line-height:1.3;font-weight:600}
+.fire textarea{min-height:132px;padding:12px 14px;border-color:var(--line);line-height:1.4}
+.fire textarea:focus{outline:2px solid var(--forest);outline-offset:-1px}
+.whosees{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.whosees b{font-size:15px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:#efe4cf;border-radius:12px;padding:3px}
+.seg button{border:0;background:none;border-radius:10px;min-height:38px;min-width:92px;padding:0 12px;font:inherit;font-size:15px;color:#5f5048}
+.seg button[aria-checked=true]{background:#fff;color:var(--forest);font-weight:600;box-shadow:0 1px 3px rgba(59,42,30,.18)}
+.fire .seen{font-size:14px;line-height:1.4;color:#5f5048;margin:8px 0 14px;min-height:40px}
+.told .asked .q{font-size:16px}
+.told .quote{font-size:17px;line-height:1.4;font-style:normal;margin:0 2px 10px}
+.told .seen{border-top:1px solid var(--line);padding-top:10px;margin:0 2px;min-height:0}
+.swap .fine{text-align:left;font-size:13px}
+.swap .q{font-size:16px;line-height:1.35;font-weight:600;margin:8px 0}
+.said{display:flex;gap:10px;align-items:flex-start;background:#fdeedd;border-radius:12px;padding:10px;margin:8px 0}
+.said img{width:36px;height:36px;object-fit:contain;flex:none}
+.said b{font-size:13px;color:#7a3a0c}
+.said p{margin:2px 0 0;font-size:16px;line-height:1.4}
+@media(prefers-reduced-motion:no-preference){.fire.turned{animation:fire-turn .22s ease-out}}
+@keyframes fire-turn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

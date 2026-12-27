@@ -296,8 +296,8 @@ def play(sim, start, days):
         elif beat == "campfire":
             swap = week == 1  # Abs and Juno both go vulnerable and swap on Sunday; Mo picks Personal and never sees it
             for i, s in enumerate(SEATS):
-                body = (seat(s) if s != "You" else "") + ('if (document.querySelector("#app .chips.col .sel")) throw new Error("a question is preselected");' if i == 0 else "") + f'await tapNth("#app .chips.col button", {2 if swap and s != "Friend 2" else i});' + typ("Take your time", f"A small honest answer from {NAMES[s]} for week {week}.")
-                if s == "Friend 3" and week != 1: body += 'const ok=document.querySelector("#app .opt input"); ok.click(); await sleep(200);'
+                body = (seat(s) if s != "You" else "") + ('if (document.querySelector("#app .fire textarea")) throw new Error("a question is preselected");' if i == 0 else "") + f'await tapNth("#app .depths .depth", {2 if swap and s != "Friend 2" else i});' + typ("Take your time", f"A small honest answer from {NAMES[s]} for week {week}.")
+                if s == "Friend 3" and week != 1: body += tap("Keep it")
                 body += tap("Add to the fire")
                 sim.step(d.isoformat(), s, "campfire", body)
                 if s == "You": sim.shot(f"{tag}-you")

@@ -287,6 +287,12 @@
       el.prepend(h("button", { class: "ghost back", onclick: () => { S.draft = {}; S.sent = null; render(); root.scrollTo && root.scrollTo(0, 0); } }, "← Back to today"));
       return el;
     }
+    // While you write by the fire, nothing else is on screen (except a voice stamp you're in the middle of).
+    if (v === "campfire" && inCrew() && writing()) {
+      const m = S.mic.state === "idle" ? null : trailMic(v);
+      if (m) el.append(m);
+      return el;
+    }
     if (inCrew() && G.weekday(S.today) === 1 && beatNow().week > 1 && (S.st.posted || 0) < beatNow().week - 1) {
       el.prepend(h("button", { class: "ghost", onclick: () => {
         S.previous = true; render(); root.scrollTo?.(0, 0);
@@ -619,29 +625,47 @@
       sent("fork", "Your pick is in the chat."));
   }
 
+  // Saturday. Two steps: pick how deep to go, then write with only that question on screen.
+  const DEPTHS = ["Light", "Personal", "Vulnerable"];
+  // Who sees it: [label, what that means] for sharing and for keeping it, the vulnerable swap's own first.
+  const SEEN = {
+    deep: [["Swap it", "Opens Sunday, only with friends who went there too. If nobody does, it isn't shown to anyone."],
+      ["Keep it", "Stays on this phone. You won't see anyone else's vulnerable answer either."]],
+    crew: [["The crew", "Goes on Sunday's postcard for everyone."], ["Just me", "Stays on this phone and off the postcard."]],
+  };
+  const writing = () => S.draft.q != null && !mineWeek(beatNow().week).a;
   function campfire() {
     const { week } = beatNow(); const [tag, cls] = weekTag(week);
-    const qs = G.fireQuestions(S.st, week, mineWeek(week));
     const my = mineWeek(week); const d = S.draft;
+    const qs = G.fireQuestions(S.st, week, my);
     const done = G.who(S.st, week, "a");
+    const around = faces(done, `${joinNames(namesOf(S.st, done))} sat by the fire`);
+    const asked = (i) => h("div", { class: "asked d" + i }, h("span", { class: "lvl" }, DEPTHS[i]), h("p", { class: "q" }, qs[i]));
+    const step = (q) => { d.q = q; d.turned = true; render(); root.scrollTo && root.scrollTo(0, 0); };
+    const turned = d.turned ? " turned" : ""; d.turned = false;
     if (my.a) {
-      return h("section", {}, hero("react-capy-plain-sleep.png", "Campfire", "Your answer is by the fire. Sunday's postcard opens tomorrow.", tag, cls),
-        faces(done, `${joinNames(namesOf(S.st, done))} sat by the fire`), sent("campfire", "Sent."),
-        h("div", { class: "card" }, h("p", { class: "sub" }, qs[my.q]), h("p", { class: "quote" }, my.a), h("p", { class: "fine" }, my.go ? "Sealed until Sunday. Only friends who went there too will see it." : my.ok ? "This goes on Sunday's postcard." : "Just for you. It stays off the postcard.")));
+      return h("section", { class: "fire" }, hero("react-capy-plain-sleep.png", "Campfire", "Your answer is by the fire. Sunday's postcard opens tomorrow.", tag, cls), around,
+        h("div", { class: "card told" }, asked(my.q), h("p", { class: "quote" }, my.a),
+          h("p", { class: "seen" }, my.go ? "Sealed until Sunday. Only friends who went there too will see it." : my.ok ? "This goes on Sunday's postcard." : "Just for you. It stays off the postcard.")));
     }
-    const ta = h("textarea", { maxLength: C.CAMPFIRE_LIMIT, value: d.a || "", placeholder: "Take your time", oninput: (e) => { d.a = e.target.value; } });
-    const ok = h("input", { type: "checkbox", checked: d.ok !== false, onchange: (e) => { d.ok = e.target.checked; } });
-    const deep = d.q === 2;
-    return h("section", {},
-      hero("react-capy-plain-sleep.png", "Campfire", "Pick one. Answer as much or as little as you like.", tag, cls),
-      faces(done, `${joinNames(namesOf(S.st, done))} sat by the fire`),
-      h("div", { class: "chips col" }, qs.map((q, i) => h("button", { class: d.q === i ? "sel" : "", onclick: () => { d.q = i; render(); } }, ["Light", "Personal", "Vulnerable"][i] + " · " + q,
-        i === 2 ? h("span", { class: "why" }, "Only opens if someone else goes there too") : null))),
-      d.q == null ? h("p", { class: "fine" }, "You can also skip today.") : [
-      ta, counted(ta, C.CAMPFIRE_LIMIT),
-      h("label", { class: "opt" }, ok, h("span", {}, deep ? "I’ll go there if you do: on Sunday, swap answers with friends who picked Vulnerable too" : "Share my answer with the crew on Sunday’s postcard")),
-      h("button", { class: "primary", onclick: () => { if (ta.value.trim()) send(G.campfire(S.st, S.me, week, { q: d.q, text: ta.value, ok: ok.checked }), "campfire"); } }, "Add to the fire"),
-      h("p", { class: "fine" }, (deep ? "If nobody else does, yours isn't shown to anyone. Leave unchecked to keep it on this device, without swapping." : "Leave unchecked to keep the answer on this device.") + " You can also skip today.")]);
+    if (d.q == null) {
+      return h("section", { class: "fire" + turned }, hero("react-capy-plain-sleep.png", "Campfire", "How deep do you want to go?", tag, cls), around,
+        h("div", { class: "depths" }, qs.map((q, i) => h("button", { class: "depth d" + i, onclick: () => step(i) },
+          h("span", { class: "lvl" }, DEPTHS[i]), h("span", { class: "q" }, q), i === 2 ? h("span", { class: "why" }, "Only opens if someone else goes there too") : null))),
+        h("p", { class: "fine" }, "Or sit this one out. Nobody is told."));
+    }
+    const seen = SEEN[d.q === 2 ? "deep" : "crew"]; const choice = d.q === 2 ? "On Sunday" : "Who sees it";
+    const add = h("button", { class: "primary", disabled: !(d.a || "").trim(), onclick: () => { if (ta.value.trim()) send(G.campfire(S.st, S.me, week, { q: d.q, text: ta.value, ok: d.ok !== false }), "campfire"); } }, "Add to the fire");
+    const ta = h("textarea", { maxLength: C.CAMPFIRE_LIMIT, value: d.a || "", placeholder: "Take your time", "aria-label": qs[d.q], oninput: (e) => { d.a = e.target.value; add.disabled = !d.a.trim(); } });
+    const means = h("p", { class: "seen", "aria-live": "polite" });
+    // Changed in place, not redrawn, so the keyboard stays up while you decide.
+    const opts = seen.map(([label], i) => h("button", { role: "radio", onclick: () => choose(i) }, label));
+    const choose = (i) => { d.ok = i === 0; means.textContent = seen[i][1]; opts.forEach((o, n) => o.setAttribute("aria-checked", String(n === i))); };
+    choose(d.ok === false ? 1 : 0);
+    return h("section", { class: "fire" + turned },
+      h("button", { class: "ghost back other", onclick: () => step(null) }, "← Pick a different question"),
+      asked(d.q), ta, counted(ta, C.CAMPFIRE_LIMIT),
+      h("div", { class: "whosees" }, h("b", {}, choice), h("div", { class: "seg", role: "radiogroup", "aria-label": choice }, opts)), means, add);
   }
 
   const STILL_COMING = "Their answer hasn't reached this phone yet.";
@@ -654,11 +678,16 @@
     if (pc.words.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Thursday words"), h("p", {}, pc.words.map((w) => `${G.nameOf(S.st, w.pid)}: ${w.word}${G.isLate(S.st, w.pid, week, "b") ? " (late)" : ""}`).join(" · "))));
     pc.lines.forEach((l) => rows.push(h("div", { class: "pbrow" }, h("b", {}, l.name, G.isLate(S.st, l.pid, week, "a") ? h("span", { class: "late" }, "late") : null), h("p", { class: "fine", style: "text-align:left" }, l.q), h("p", { class: "quote" }, l.text))));
     const swap = G.swapped(S.st, week, S.me);
-    if (swap) rows.push(h("div", { class: "pbrow swap" }, h("b", {}, "You went there"),
-      swap.length ? [h("p", { class: "fine", style: "text-align:left" }, `So did ${joinNames(swap.map((x) => x.name))}. Only friends who put in a vulnerable answer see this part.`),
-        swap.map((x) => h("div", {}, h("p", { class: "fine", style: "text-align:left" }, x.q ? `${x.name} · ${x.q}` : x.name), h("p", { class: "quote" }, x.text || STILL_COMING)))]
-        : h("p", { class: "fine", style: "text-align:left" }, "Yours stayed with you this week."),
-      mineWeek(week).hidden ? null : [h("p", { class: "fine", style: "text-align:left" }, "You · " + G.fireQuestions(S.st, week, mineWeek(week))[mineWeek(week).q]), h("p", { class: "quote" }, mineWeek(week).a)]));
+    if (swap) {
+      // Everyone in the swap answered the same question, so it's asked once.
+      const mine = mineWeek(week);
+      const said = (pid, who, words) => h("div", { class: "said" }, img(catArt(S.st, pid)), h("div", {}, h("b", {}, who), h("p", {}, words)));
+      rows.push(h("div", { class: "pbrow swap" }, h("b", {}, "You went there"),
+        h("p", { class: "fine" }, swap.length ? `So did ${joinNames(swap.map((x) => x.name))}. Nobody else sees this part.` : "Yours stayed with you this week."),
+        mine.hidden ? null : h("p", { class: "q" }, G.fireQuestions(S.st, week, mine)[mine.q]),
+        swap.map((x) => said(x.pid, x.name, x.text || STILL_COMING)),
+        mine.hidden ? null : said(S.me, "You", mine.a)));
+    }
     const pl = G.pulls(S.st, week);
     if (pl.length) {
       const mine = pl.find((x) => x.pid === S.me && x.open);
