@@ -293,9 +293,10 @@ def play(sim, start, days):
                 sim.step(d.isoformat(), s, f"fork vote {votes[s]}", body)
                 if s == "You": sim.shot(f"{tag}-you")
         elif beat == "campfire":
+            swap = week == 1  # Abs and Juno both go vulnerable and swap on Sunday; Mo picks Personal and never sees it
             for i, s in enumerate(SEATS):
-                body = (seat(s) if s != "You" else "") + f'await tapNth("#app .chips.col button", {i});' + typ("Take your time", f"A small honest answer from {NAMES[s]} for week {week}.")
-                if s == "Friend 3": body += 'const ok=document.querySelector("#app .opt input"); ok.click(); await sleep(200);'
+                body = (seat(s) if s != "You" else "") + ('if (document.querySelector("#app .chips.col .sel")) throw new Error("a question is preselected");' if i == 0 else "") + f'await tapNth("#app .chips.col button", {2 if swap and s != "Friend 2" else i});' + typ("Take your time", f"A small honest answer from {NAMES[s]} for week {week}.")
+                if s == "Friend 3" and week != 1: body += 'const ok=document.querySelector("#app .opt input"); ok.click(); await sleep(200);'
                 body += tap("Add to the fire")
                 sim.step(d.isoformat(), s, "campfire", body)
                 if s == "You": sim.shot(f"{tag}-you")
@@ -306,6 +307,11 @@ def play(sim, start, days):
             if week == 2:
                 sim.step(d.isoformat(), "You", "late words on postcard", has("Mo: coffee (late)")
                          + PULLS(3, "Mo caught up so 3"))
+            if week == 1:
+                SECRET = "A small honest answer from {} for week 1."
+                sim.step(d.isoformat(), "Friend 2", "swap stays shut", seat("Friend 2") + f'if (document.querySelector("#app .swap") || document.getElementById("app").innerText.includes({json.dumps(SECRET.format(NAMES["You"]))})) throw new Error("a vulnerable answer shows to Mo");')
+                sim.step(d.isoformat(), "You", "vulnerable swap", seat("You") + has("You went there") + has(SECRET.format(NAMES["Friend 3"])) + 'document.querySelector("#app .swap").scrollIntoView({ block: "center" }); await sleep(400);')
+                sim.shot("campfire-swap")
             sim.step(d.isoformat(), "You", "scroll postcard", "window.scrollTo(0, document.documentElement.scrollHeight); await sleep(600);")
             sim.shot(f"{tag}-bottom")
             body = tap("Send the postcard to the chat")

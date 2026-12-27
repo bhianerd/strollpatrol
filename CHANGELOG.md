@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0 (build 29)
+
+What to Test:
+
+- On Saturday's campfire, nothing is picked for you. Pick Vulnerable and your answer opens on Sunday only to friends who picked Vulnerable too. If nobody else does, it isn't shown to anyone.
+- Have two friends pick Vulnerable and one pick Light or Personal. On Sunday's postcard, the two see each other's answers under "You went there" and the third sees nothing about it.
+- Untick the box to keep a vulnerable answer on your phone. Then you don't see anyone else's either.
+- Everyone in the chat needs this build for the swap to work.
+
 ## 1.2.0 (build 28)
 
 What to Test:

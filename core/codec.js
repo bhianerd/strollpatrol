@@ -35,11 +35,13 @@
   // What actually goes in a bubble: this week and last week; if that's over budget, this week only.
   // Each phone keeps the full history in its own passport, so nothing is lost on the phone that sent it.
   async function encodeForLink(state, week, game) {
-    // Keep the check-in stamp, never the unshared text or its prompt.
+    // Keep the check-in stamp, never the unshared text or its prompt. A vulnerable answer waiting for a match
+    // rides along like a sealed guess; once its week is over with no match, it's left out too.
     const shared = game.trim(state, week);
-    for (const player of Object.values(shared.p)) {
-      for (const row of Object.values(player.w || {})) {
-        if (row.a && !row.ok) {
+    const waiting = (pid, w) => Number(w) >= week || !!(game.swapped(state, w, pid) || []).length;
+    for (const [pid, player] of Object.entries(shared.p)) {
+      for (const [w, row] of Object.entries(player.w || {})) {
+        if (row.a && !row.ok && !(row.go && waiting(pid, w))) {
           row.a = "Kept on the original device";
           row.hidden = 1;
           row.q = 0;

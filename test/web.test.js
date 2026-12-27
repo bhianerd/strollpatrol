@@ -144,12 +144,15 @@ test("a crew of three plays a whole week, then the week-4 reveal", async () => {
   // Saturday: campfire. Sam shares, Lee keeps it private, Kit sits out.
   await nextDay(t);
   await seat(t, 0);
+  assert.ok(!t.d.querySelector(".chips .sel") && !t.d.querySelector("section textarea"), "no question is preselected");
+  await click(t.d, t.d.querySelectorAll(".chips button")[0].textContent);
   await type(t.w, t.d.querySelector("textarea"), "Finished the bookshelf");
   await click(t.d, "Add to the fire");
   await seat(t, 1);
   await click(t.d, t.d.querySelectorAll(".chips button")[2].textContent);
   await type(t.w, t.d.querySelector("textarea"), "PRIVATE LINE");
-  assert.equal(t.d.querySelector(".opt input").checked, false, "vulnerable answers default to staying on the device");
+  assert.equal(t.d.querySelector(".opt input").checked, true, "vulnerable answers are in the swap unless unticked");
+  t.d.querySelector(".opt input").click();
   await click(t.d, "Add to the fire");
   await seat(t, 2);
   assert.match(text(t.d), /Sam and Lee sat by the fire/);
@@ -639,5 +642,28 @@ test("one screen to start or join, with a live cat preview and no required typin
   await click(t.d, "Join & notify the chat");
   assert.equal(sends()[2].bubble.cats.length, 2);
   assert.ok(!t.d.querySelector(".guessfld"));
+  assert.deepEqual(t.errors, []);
+});
+
+test("campfire: vulnerable answers open only between friends who both went there", async () => {
+  const t = boot();
+  await t.w.SP_PLAY.start({ today: "2026-12-13" }); await tick();
+  await join(t, 0, "Orange cat", "Sam"); await join(t, 1, "Black cat", "Lee", {}); await join(t, 2, "Grey cat", "Kit", {});
+  await nextDay(t, 6); // Saturday
+  const fire = async (i, q, words) => {
+    await seat(t, i);
+    await click(t.d, t.d.querySelectorAll(".chips button")[q].textContent);
+    await type(t.w, t.d.querySelector("textarea"), words);
+    await click(t.d, "Add to the fire");
+  };
+  await fire(0, 2, "SAM DEEP"); await fire(1, 2, "LEE DEEP");
+  assert.doesNotMatch(text(t.d), /SAM DEEP/, "sealed until Sunday, even for a match");
+  await fire(2, 1, "KIT PERSONAL");
+  await nextDay(t);
+  await seat(t, 0); assert.match(t.d.querySelector(".swap").textContent, /So did Lee\..*LEE DEEP/); assert.match(text(t.d), /KIT PERSONAL/);
+  await seat(t, 1); assert.match(t.d.querySelector(".swap").textContent, /So did Sam\..*SAM DEEP/);
+  await seat(t, 2); assert.ok(!t.d.querySelector(".swap")); assert.doesNotMatch(text(t.d), /DEEP|went there/);
+  await click(t.d, "🗓 Look back at past days"); assert.doesNotMatch(text(t.d), /DEEP/);
+  await seat(t, 0); await click(t.d, "🗓 Look back at past days"); assert.match(text(t.d), /LEE DEEP/);
   assert.deepEqual(t.errors, []);
 });
