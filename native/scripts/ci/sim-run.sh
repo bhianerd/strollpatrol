@@ -20,13 +20,13 @@ APP=build/sim/Build/Products/Debug-iphonesimulator/TrailPlayground.app
 test -d "$APP"
 lap "Trail Playground build"
 
-# Newest iOS runtime, first iPhone on it.
+# Newest iOS runtime, first iPhone on it. Not the iPhone Duo: its screenshots and video came out black.
 UDID=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys, re
 d = json.load(sys.stdin)["devices"]
 ios = sorted((k for k in d if "iOS" in k), key=lambda k: [int(x) for x in re.findall(r"\d+", k.split("iOS")[-1])])
 for k in reversed(ios):
-    phones = [x for x in d[k] if x["name"].startswith("iPhone") and "SE" not in x["name"]]
+    phones = [x for x in d[k] if x["name"].startswith("iPhone") and "SE" not in x["name"] and "Duo" not in x["name"]]
     if phones: print(phones[0]["udid"]); break')
 test -n "$UDID"
 echo "Simulator: $(xcrun simctl list devices | grep "$UDID")"
