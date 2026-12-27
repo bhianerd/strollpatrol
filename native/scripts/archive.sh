@@ -57,7 +57,10 @@ want ':com.apple.developer.icloud-container-identifiers:0' iCloud.com.abhikamboj
 want ':com.apple.developer.icloud-services:0' CloudKit
 want ':com.apple.developer.icloud-container-environment' Production
 want ':get-task-allow' false
-codesign -dvv "$SIGNED" 2>&1 | grep -q '^Authority=Apple Distribution' || { echo "archive.sh: not signed for distribution; not uploading" >&2; exit 1; }
+# Save codesign's output before searching it: piped into grep -q, grep quits at the first match, codesign can die on
+# the closed pipe, and pipefail then reads a good signature as a bad one (2026-12-27, on Abs's Mac).
+SIGNATURE=$(codesign -dvv "$SIGNED" 2>&1)
+grep -q '^Authority=Apple Distribution' <<< "$SIGNATURE" || { echo "archive.sh: not signed for distribution; not uploading" >&2; exit 1; }
 echo "archive.sh: signed for the App Store, CloudKit in place"
 if [ -n "$CHECK" ]; then echo "archive.sh: check only, nothing uploaded"; exit 0; fi
 xcodebuild -exportArchive -archivePath build/StrollPatrol.xcarchive -exportOptionsPlist ExportOptions.plist \
