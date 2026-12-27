@@ -298,6 +298,9 @@ def play(sim, start, days):
             for i, s in enumerate(SEATS):
                 body = (seat(s) if s != "You" else "") + ('if (document.querySelector("#app .fire textarea")) throw new Error("a question is preselected");' if i == 0 else "") + f'await tapNth("#app .depths .depth", {2 if swap and s != "Friend 2" else i});' + typ("Take your time", f"A small honest answer from {NAMES[s]} for week {week}.")
                 if s == "Friend 3" and week != 1: body += tap("Keep it")
+                if s == "You" and week == 1:  # the two steps, before anything is sent
+                    sim.shot("campfire-1-pick")
+                    sim.step(d.isoformat(), s, "campfire, writing", body); sim.shot("campfire-2-write"); body = ""
                 body += tap("Add to the fire")
                 sim.step(d.isoformat(), s, "campfire", body)
                 if s == "You": sim.shot(f"{tag}-you")
