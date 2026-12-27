@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.3.1 (build 30)
 
 What to Test:
 

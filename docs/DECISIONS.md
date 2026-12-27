@@ -314,7 +314,7 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Older builds** never show a `go` answer, and drop its text when they send the trail on (the core puts it back from any copy that has it). A friend who is missing the text sees "Their answer hasn't reached this phone yet."
 - **Known limit:** someone unmatched can tell that nobody else went there, which in a crew of two names the other person.
 
-## 2026-12-27: Campfire in two steps
+## 2026-12-27: Campfire in two steps (1.3.1, build 30)
 
 - **Ask (Abs):** the vulnerable pick and the choices "seem a bit rough", make them more seamless.
 - **What:** picking and writing are separate steps. The three depths get warmer in color from Light to Vulnerable. While you write, only your question, the box, who sees it and the button are on screen; the week's extras come back once it's sent. The tick box is two buttons, with one line under them saying what the choice means.
