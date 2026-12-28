@@ -126,7 +126,7 @@
     const again = !!(S.st && opts.chat && opts.chat === S.chat && opts.me === S.opened && opts.today === S.today);
     S.opened = opts.me; S.me = opts.me; S.today = opts.today; S.mode = opts.mode || "expanded"; S.playground = !!opts.playground; S.chat = opts.chat || null;
     if (!again) {
-      S.invite = null; S.toolsOpen = false;
+      S.invite = null; S.out = null; S.toolsOpen = false;
       S.draft = {}; S.sent = null; S.binder = false; S.past = false;
       if (S.mic.state === "recording" || S.playing) voicePost({ type: "stop" });
       S.mic = { state: "idle" }; S.playing = null; S.queue = [];
@@ -190,6 +190,7 @@
     if (beat === "trailhead") {
       S.invite = { key: bubble.key, crew: next.c, state: root.webkit?.messageHandlers?.sp ? "sending" : "sent" };
     } else S.invite = null;
+    S.out = card || beat === "trailhead" ? null : { key: bubble.key, crew: next.c, beat, extra };
     post({ type: "send", token, bubble });
     if (card) {
       if (root.webkit?.messageHandlers?.sp) render();
@@ -279,6 +280,7 @@
     if (S.binder && inCrew()) return binderView();
     if (S.past && inCrew()) return pastView();
     const v = view(); const el = SCREENS[v]();
+    const out = outStatus(); if (out) el.prepend(out);
     if (v !== "trailhead" && inCrew()) {
       const status = inviteStatus();
       if (status) el.prepend(status);
@@ -503,6 +505,22 @@
     render();
   }
 
+  // Everything but the invite and the postcard: Messages may refuse to send on its own and leave a draft
+  // by the send arrow instead (or nothing at all), so the screen mustn't call it sent.
+  function sendResult({ key, sent, composed }) {
+    if (!S.out || key !== S.out.key || !S.st || S.out.crew !== S.st.c) return;
+    const was = S.out.state || null;
+    S.out.state = sent ? null : composed ? "draft" : "failed";
+    if (S.out.state !== was) render(); // the usual case changes nothing on screen
+  }
+  function outStatus() {
+    const o = S.out;
+    if (!o || !o.state || o.crew !== S.st?.c) return null;
+    return h("div", { class: "inviteStatus", role: "status" },
+      o.state === "draft" ? "Not sent yet. Tap the send arrow in Messages to finish." : "That didn’t send. It’s saved on this phone.",
+      o.state === "failed" ? h("button", { class: "ghost", onclick: () => send(S.st, o.beat, o.extra) }, "Try sending again") : null);
+  }
+
   function inviteStatus() {
     const state = S.invite?.state;
     if (!state || S.invite.crew !== S.st.c) return null;
@@ -541,7 +559,7 @@
     return h("div", { class: "line" }, h("b", {}, G.nameOf(S.st, pid) + ": "), text, G.isLate(S.st, pid, week, key) ? h("span", { class: "late" }, "late") : null);
   }
 
-  function sent(beat, text) { return S.sent === beat ? h("div", { class: "done" }, text) : null; }
+  function sent(beat, text) { return S.sent === beat && !S.out?.state ? h("div", { class: "done" }, text) : null; }
 
   function checkInText(st, week, answer) {
     const original = G.trailQuestion(st, week, answer);
@@ -1196,7 +1214,7 @@
     });
   }
 
-  const api = { inviteResult, cardResult, load: (opts) => track(load(opts)), _settled: settled, setMode, view, joinNames, bubbleFor, voice, tester, _state: S };
+  const api = { inviteResult, cardResult, sendResult, load: (opts) => track(load(opts)), _settled: settled, setMode, view, joinNames, bubbleFor, voice, tester, _state: S };
   root.SP_APP = api;
   if (typeof module === "object" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : globalThis);

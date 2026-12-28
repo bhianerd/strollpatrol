@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+What to Test:
+
+- When Messages leaves an answer as a draft instead of sending it, the app now says "Not sent yet. Tap the send arrow in Messages to finish." If nothing went out, it offers to try again.
+
 ## 1.3.1 (build 30)
 
 What to Test:
