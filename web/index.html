@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Stroll Patrol</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="pg" hidden></div>
+<main id="app" aria-live="polite"></main>
+<div id="toast" role="status"></div>
+<script src="core/content.js"></script>
+<script src="core/game.js"></script>
+<script src="core/codec.js"></script>
+<script src="app.js"></script>
+<script src="playground.js"></script>
+<script>
+  // Opened in a plain browser (no Messages around it): play the playground, for previews.
+  if (!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.sp) && !window.SP_NO_AUTOPLAY) { const d = new Date(), p = (n) => String(n).padStart(2, "0"); SP_PLAY.start({ today: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}` }); }
+</script>
+</body>
+</html>
