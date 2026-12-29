@@ -319,3 +319,10 @@ Abs saw the prototype and asked for the real app. Full plan: "Stroll Patrol: pla
 - **Ask (Abs):** the vulnerable pick and the choices "seem a bit rough", make them more seamless.
 - **What:** picking and writing are separate steps. The three depths get warmer in color from Light to Vulnerable. While you write, only your question, the box, who sees it and the button are on screen; the week's extras come back once it's sent. The tick box is two buttons, with one line under them saying what the choice means.
 - **Unchanged:** the rules, what goes in the message, and sharing as the starting choice.
+
+## 2026-12-29: The old Expo prototype is gone
+
+- **Ask (Abs):** Stroll Patrol isn't a standalone app, and its old app code makes the repo confusing.
+- **Removed:** the Expo app and its settings, `prototype/`, `assets/`, the bundler, the Maestro smoke test, and the tests and CI steps that only covered them. None of it had shipped since 0.8.0.
+- **Kept:** the icon art, now `art/app-icon.png`, because `native/scripts/make-icons.py` makes the shipped icons from it. `scripts/release.sh` and `scripts/testflight.py` stay: they release the iMessage app.
+- **To see the old code:** it's in git at commit `97680f3`. Older entries here still name its files.

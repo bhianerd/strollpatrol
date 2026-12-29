@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Makes the app icon and the iMessage icon set from assets/icon.png (the ranger capybara).
+"""Makes the app icon and the iMessage icon set from art/app-icon.png (the ranger capybara).
 Run from the repo root: python3 native/scripts/make-icons.py"""
 import json, os
 from PIL import Image
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
-src = Image.open(os.path.join(ROOT, "assets", "icon.png")).convert("RGB")
+src = Image.open(os.path.join(ROOT, "art", "app-icon.png")).convert("RGB")
 
 def write(folder, contents):
     os.makedirs(folder, exist_ok=True)
