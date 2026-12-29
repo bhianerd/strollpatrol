@@ -1,36 +1,19 @@
 # Testing
 
-Three layers, from cheapest to heaviest. Use the cheapest one that covers the change.
+Use the cheapest layer that covers the change.
 
 | Layer | What it checks | Where it runs | When |
 |---|---|---|---|
-| Unit tests + week playthroughs (`npm test`) | Game logic in `prototype/logic.js` (call-time pick, fork vote tally), every design round builds a complete week, the whole week plays to the end in jsdom on several paths (happy path, bog vote, skip everything, "maybe later" on the call, day jumps), and the app's bundled HTML plays the week on its own | GitHub Actions on every PR and on main; about 15 seconds | Every change |
-| Bundle check (`npm run test:bundle`) | `assets/prototype-html.js` was rebuilt after editing `prototype/` | GitHub Actions | Every change |
-| App JS bundle (`npx expo export --platform ios`) | Metro can bundle the iPhone app's JavaScript | GitHub Actions, separate job | Every change |
-| Simulator smoke test (`npm run test:sim`) | The real app launches on an iPhone simulator, kickoff works, week 4's call card picks Sat evening | Abs's Mac only, through the Mac Claude Code session | Only for flow changes, or when asked |
+| Game tests (`npm test`) | The rules in `core/`, and the screens in `web/` played in jsdom | GitHub Actions on every PR and on main | Every change |
+| Native build (`.github/workflows/native.yml`) | The iMessage app and Trail Playground build, and the app carries the game page | GitHub Actions on a Mac | When `native/` changes |
+| Simulator playthrough (`native/scripts/ci/sim-run.sh`) | Trail Playground plays a week or a month on an iPhone simulator | GitHub's cloud Macs (below), or Abs's Mac | Flow changes, before an upload, or when asked |
 
-## Which to use
-
-- **Logic fixes** (parsing, scoring, state, the week's script): unit tests and CI, then a TestFlight build Abs checks on his phone. No simulator.
-- **Visual changes**: CI plus a few screenshots for the PR. No simulator run or recording.
-- **Flow changes** (new step, new sheet, navigation): CI plus `npm run test:sim` on the Mac.
-
-## Simulator smoke test (Mac)
-
-`scripts/sim-smoke.sh` runs `.maestro/smoke.yaml`:
-
-1. Builds a simulator app on EAS (cloud, one EAS build) unless `SIM_APP=/path/to/App.app` is set.
-2. Boots one iPhone simulator (refuses if another is already running), installs the app, starts `simctl io recordVideo`.
-3. Maestro taps through kickoff and the week 4 call card and checks the text in code.
-4. Saves `run.mp4`, three checkpoint screenshots and the Maestro log in `test-results/sim-<time>/`, then shuts the simulator down.
-
-Needs Xcode with an iOS simulator runtime, Maestro, and the EAS login already on the Mac. Run one heavy job at a time on the MacBook Air. Don't look through the frames unless a check fails.
+`native/scripts/check.sh` runs the game tests and the native build together on a Mac.
 
 ## Adding tests
 
-- Pure logic goes in `prototype/logic.js` (no DOM) with a test in `test/logic.test.js`. `week.js` calls it through `window.SP_LOGIC`.
-- New sheets: teach `test/helpers/play.js` how to answer them, or the playthrough stops with "Unknown sheet".
-- After editing anything in `prototype/`, run `npm run bundle` so the app gets the change; CI fails otherwise.
+- Rules go in `core/` (no DOM) with a test in `test/core.test.js`.
+- Screens in `web/` are tested in `test/web.test.js`, voice stamps in `test/voice.test.js`, the tester log card in `test/tester.test.js`.
 
 ## Cloud Mac (GitHub Actions, no Mac needed)
 

@@ -1,11 +1,14 @@
-# Stroll Patrol (iPhone prototype)
+# Stroll Patrol
 
-The clickable Stroll Patrol week, wrapped as an Expo app.
+A week-long walking game that a group of friends plays inside a Messages chat. It's an iMessage app only: there is no standalone app and no home screen icon.
 
-- `prototype/` holds the web prototype's files (the same files as the "Stroll Patrol prototype" page).
-- `npm run bundle` turns them into `assets/prototype-html.js`. Run it after any change in `prototype/`.
-- Build: `eas build --platform ios --profile production`, then `eas submit --platform ios --profile production` (EAS finds or creates the App Store Connect app from the bundle id when you sign in with your Apple ID).
+- `native/`: the iMessage app (XcodeGen project), its build and upload scripts, and Trail Playground, a test app for the simulator that is never uploaded.
+- `web/`: the game's screens, shown inside the iMessage app.
+- `core/`: the rules, the words and places, and the message link format.
+- `art/`: the scripts and source pictures behind the art in `web/art/`, and the app icon.
+- `scripts/release.sh`: releases a TestFlight build with one command.
+- `docs/`: [how the app works](docs/REAL_APP.md), [testing](docs/TESTING.md) and [decisions](docs/DECISIONS.md).
 
 ## Tests
 
-`npm test` runs the game tests; CI runs them on every PR. See [docs/TESTING.md](docs/TESTING.md).
+`npm ci`, then `npm test`. On a Mac, `native/scripts/check.sh` also builds the app.
