@@ -208,6 +208,9 @@ test("codec round-trips, rejects junk, and a full crew of 4 fits the link budget
   assert.equal(await X.decode("1notreallyvalid"), null);
   assert.equal(await X.decode(""), null);
   assert.equal(await X.decode("2abc"), null);
+  // Valid JSON that isn't a crew: a null player entry or a missing crew id doesn't get through.
+  assert.equal(await X.decode(await X.encode({ v: 1, c: "bad", k: "2026-12-13", p: { p1: null } })), null);
+  assert.equal(await X.decode(await X.encode({ v: 1, c: 7, p: {} })), null);
 });
 
 test("a worst-case crew still fits one bubble by dropping last week from the link", async () => {

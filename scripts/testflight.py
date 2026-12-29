@@ -4,7 +4,8 @@ key is signed with the system openssl. Settings come from scripts/release.conf
 through environment variables (ASC_BUNDLE_ID and friends).
 
   testflight.py latest-build              highest build number uploaded so far
-  testflight.py has-build VERSION BUILD   exit 0 if that build is in App Store Connect
+  testflight.py has-build VERSION BUILD   exit 0 if that build is in App Store Connect, 3 if it isn't
+                                          (any other status: the lookup failed)
   testflight.py distribute VERSION BUILD NOTES_FILE
         wait for Apple's processing, set What to Test, give the build to the
         internal groups, set up the Friends group with a public link, add the
@@ -253,7 +254,10 @@ def distribute(version, build, notes_file):
     # TestFlight beta review only. Never App Store review.
     subs = call("GET", "/betaAppReviewSubmissions?filter[build]=%s" % bid)["data"]
     if subs:
-        print("Beta review: %s." % (subs[0]["attributes"].get("betaReviewState") or "submitted").lower())
+        state = subs[0]["attributes"].get("betaReviewState")
+        if state == "REJECTED":
+            sys.exit("Apple rejected the beta review for build %s. Check App Store Connect, then send a new build." % build)
+        print("Beta review: %s." % (state or "submitted").lower())
     else:
         try:
             call("POST", "/betaAppReviewSubmissions", {"data": {"type": "betaAppReviewSubmissions",
@@ -284,7 +288,7 @@ if __name__ == "__main__":
         if cmd == "latest-build":
             latest_build()
         elif cmd == "has-build":
-            sys.exit(0 if find_build(app_id(), sys.argv[2], sys.argv[3]) else 1)
+            sys.exit(0 if find_build(app_id(), sys.argv[2], sys.argv[3]) else 3)
         elif cmd == "distribute":
             distribute(sys.argv[2], sys.argv[3], sys.argv[4])
         elif cmd == "link":

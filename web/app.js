@@ -716,7 +716,7 @@
         mine ? picker(mine, `pull.${week}`, { pack: S.st.p[S.me]?.w?.[week]?.pack }) : null,
         rest.length ? h("div", { class: "deal-row" }, rest.map((x) => x.open ? picking(x) : pcard(x, { key: `pull.${week}.${x.pid}`, who: `For ${x.name}` }))) : null));
     }
-    if (pc.reveal && S.previous) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Trailhead guesses"), pc.reveal.map(g => h("p", {}, g.name + ": " + g.guess))));
+    if (pc.reveal && S.previous) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Trailhead guesses"), pc.reveal.flatMap((p) => p.guesses).map(g => h("p", {}, g.name + ": " + g.guess))));
     else if (pc.reveal) rows.push(revealRow(pc, week));
     if (pc.voices.length) rows.push(voiceRow(pc.voices));
     if (pc.stamped.length) rows.push(h("div", { class: "pbrow" }, h("b", {}, "Stamped by"), faces(pc.stamped)));

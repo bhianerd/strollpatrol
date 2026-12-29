@@ -39,10 +39,13 @@ jobs:
           PLAY=$(find ~/Library/Developer/Xcode/DerivedData -path '*Debug-iphonesimulator/TrailPlayground.app' -maxdepth 5 | head -1)
           # A Messages-only stub again (0.8.9): an iPhone with the stub refuses a regular app over it.
           test "$(/usr/libexec/PlistBuddy -c 'Print :LSApplicationLaunchProhibited' "$APP/Info.plist")" = true
-          test ! -e "$APP/Web" && test ! -e "$APP/PlugIns/TrailPlayground.app"
+          test ! -e "$APP/Web"
+          test ! -e "$APP/PlugIns/TrailPlayground.app"
           test -f "$APP/PlugIns/StrollPatrolMessages.appex/Web/art/postcard-maple-hollow.png"
           test -f "$APP/PlugIns/StrollPatrolMessages.appex/Web/core/game.js"
-          test -f "$PLAY/Web/index.html" && test -f "$PLAY/Web/core/game.js" && test -f "$PLAY/Web/art/cat8-8.png"
+          test -f "$PLAY/Web/index.html"
+          test -f "$PLAY/Web/core/game.js"
+          test -f "$PLAY/Web/art/cat8-8.png"
           # The trail mic: both the stub and the extension say why they want the microphone (0.8.8).
           /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c 'Print :NSMicrophoneUsageDescription' "$APP/PlugIns/StrollPatrolMessages.appex/Info.plist"

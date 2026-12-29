@@ -5,7 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 (cd .. && npm test --silent)
 # Tester log logic, no Xcode project needed.
-swiftc -o /tmp/sp-tester-log-test Shared/TesterLog.swift Shared/TesterLogKey.swift Tests/TesterLog/main.swift && /tmp/sp-tester-log-test
+swiftc -o /tmp/sp-tester-log-test Shared/TesterLog.swift Shared/TesterLogKey.swift Tests/TesterLog/main.swift
+/tmp/sp-tester-log-test
 command -v xcodegen >/dev/null || brew install xcodegen
 xcodegen generate --quiet
 for scheme in StrollPatrol TrailPlayground; do

@@ -4,15 +4,19 @@
    the title ribbon, drawn in the same cream and dark brown as the REMOTE pill on Trail Mail and Twin Trails.
 2. The cream backdrop around each wrapper is cut away, edges cleaned so no pale halo is left, so the packs
    sit on any background without a white border.
-Run from the repository root: python3 art/packs.py (needs Pillow and NumPy).
+Run from the repository root: python3 art/packs.py (needs Pillow and NumPy, and the Inter ExtraBold font:
+the Debian/Ubuntu fonts-inter path below, or set SP_PACK_FONT to an Inter-ExtraBold.otf elsewhere).
 """
+import os
 import pathlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 SRC, OUT = pathlib.Path("art/pack-sources"), pathlib.Path("web/art")
 INK, CREAM = (61, 31, 5), (253, 234, 194)
-FONT = "/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf"
+FONT = os.environ.get("SP_PACK_FONT", "/usr/share/fonts/opentype/inter/Inter-ExtraBold.otf")
+if not os.path.exists(FONT):
+    raise SystemExit(f"Font not found: {FONT}. Install fonts-inter or set SP_PACK_FONT to Inter-ExtraBold.otf.")
 # Where the IN PERSON pill goes (centre x, top y), under each title ribbon.
 BADGE = {2: (192, 172), 3: (192, 176)}
 
