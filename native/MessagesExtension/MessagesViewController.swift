@@ -125,21 +125,18 @@ final class MessagesViewController: MSMessagesAppViewController {
 
         let card = key.hasSuffix(".postcard")
         let invite = key.hasSuffix(".trailhead")
+        let result = card ? "SP_APP.cardResult" : invite ? "SP_APP.inviteResult" : "SP_APP.sendResult"
         conversation.send(message) { [weak self] error in
             DispatchQueue.main.async {
                 if error == nil {
-                    if invite { self?.web.call("SP_APP.inviteResult", ["key": key, "sent": true]) }
-                    if card {
-                        Store.record(key)
-                        self?.web.call("SP_APP.cardResult", ["key": key, "sent": true])
-                    }
+                    if card { Store.record(key) }
+                    self?.web.call(result, ["key": key, "sent": true])
                     return
                 }
                 // A draft in the composer can still be cancelled. Only record a confirmed send.
                 conversation.insert(message) { [weak self] problem in
-                    guard card || invite else { return }
                     DispatchQueue.main.async {
-                        self?.web.call(card ? "SP_APP.cardResult" : "SP_APP.inviteResult", ["key": key, "sent": false, "composed": problem == nil])
+                        self?.web.call(result, ["key": key, "sent": false, "composed": problem == nil])
                     }
                 }
             }
@@ -152,6 +149,8 @@ final class MessagesViewController: MSMessagesAppViewController {
             web.call("SP_APP.inviteResult", ["key": key, "sent": true])
         } else if key.hasSuffix(".postcard") {
             Store.record(key)
+        } else {
+            web.call("SP_APP.sendResult", ["key": key, "sent": true])
         }
     }
 

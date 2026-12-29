@@ -673,3 +673,30 @@ test("campfire: vulnerable answers open only between friends who both went there
   await seat(t, 0); await click(t.d, "🗓 Look back at past days"); assert.match(text(t.d), /LEE DEEP/);
   assert.deepEqual(t.errors, []);
 });
+
+test("an answer Messages left as a draft isn't called sent", async () => {
+  const t = boot(), A = t.w.SP_APP, messages = [];
+  t.w.webkit = { messageHandlers: { sp: { postMessage: (m) => messages.push(m) } } };
+  const sends = () => messages.filter((m) => m.type === "send");
+  const me = { me: "host", chat: "friends", mode: "expanded" };
+  await A.load({ ...me, today: "2026-12-20" });
+  await click(t.d, "Send invite to this chat");
+  await A.load({ ...me, today: "2026-12-21", token: sends()[0].token });
+  await type(t.w, t.d.querySelector("input[type=text]"), "pancakes");
+  await click(t.d, "Check in");
+  assert.match(text(t.d), /Sent to the chat/);
+  const { key } = sends()[1].bubble;
+  A.sendResult({ key, sent: false, composed: true });
+  assert.match(text(t.d), /Not sent yet\. Tap the send arrow/);
+  assert.doesNotMatch(text(t.d), /Sent to the chat/);
+  A.sendResult({ key: "another.bubble", sent: true });
+  assert.match(text(t.d), /Not sent yet/, "only this bubble's own result counts");
+  A.sendResult({ key, sent: true });
+  assert.match(text(t.d), /Sent to the chat/);
+  assert.doesNotMatch(text(t.d), /Not sent yet/);
+  A.sendResult({ key, sent: false, composed: false });
+  await click(t.d, "Try sending again");
+  assert.equal(sends()[2].bubble.key, key);
+  assert.doesNotMatch(text(t.d), /didn’t send/);
+  assert.deepEqual(t.errors, []);
+});
