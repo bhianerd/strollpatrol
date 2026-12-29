@@ -30,22 +30,29 @@ def events(sim):
     return v if isinstance(v, str) else json.dumps(v or [])
 
 
-def wait_for(sim, kind, timeout=20):
+def mark(sim):
+    """How many events there are now, so a wait can look only at what the next operation sends."""
+    return len(json.loads(events(sim)))
+
+
+def wait_for(sim, kind, timeout=20, since=0):
     end = time.time() + timeout
     while time.time() < end:
         ev = json.loads(events(sim))
-        if any(e.startswith(kind) for e in ev): return ev
+        if any(e.startswith(kind) for e in ev[since:]): return ev
         time.sleep(0.5)
     sim.issues.append(f"no '{kind}' event within {timeout}s; got {events(sim)}")
     return json.loads(events(sim))
 
 
 def record(sim, day, who, secs=3):
+    n = mark(sim)
     sim.step(day, who, "record", SPY + tap("🎙 Record a voice stamp"))
-    wait_for(sim, "recording")
+    wait_for(sim, "recording", since=n)
     time.sleep(secs)
+    n = mark(sim)
     sim.step(day, who, "stop", 'await tap([...document.querySelectorAll("#app .recbig")].map(b=>b.innerText.trim()).find(t=>t.startsWith("■ Stop")));')
-    wait_for(sim, "recorded")
+    wait_for(sim, "recorded", since=n)
 
 
 def main():
@@ -81,10 +88,12 @@ def main():
         crew = sim.js("const st = SP_APP._state.st; return JSON.stringify(st ? Object.keys(st.p).length : 0)")
         if crew != 3: sim.issues.append(f"reopening lost the crew: {crew!r} players, want 3")
         sim.shot("02b-after-reopen")
+        n = mark(sim)
         sim.step("Tue", "You", "hear it back", 'await tap([...document.querySelectorAll("#app .recbig")].map(b=>b.innerText.trim()).find(t=>t.startsWith("▶ Your stamp")));')
-        wait_for(sim, "playing:take"); wait_for(sim, "ended:take", 10)
+        wait_for(sim, "playing:take", since=n); wait_for(sim, "ended:take", 10, since=n)
+        n = mark(sim)
         sim.step("Tue", "You", "save", tap("Save for Sunday"))
-        wait_for(sim, "saved"); time.sleep(1); sim.shot("03-saved")
+        wait_for(sim, "saved:", since=n); time.sleep(1); sim.shot("03-saved")
         seen = sim.step("Tue", "Friend 2", "sees face only", seat("Friend 2") + 'document.querySelector("#app .mic").scrollIntoView(); await sleep(400);')
         if "Abs left a stamp for Sunday" not in (seen or {}).get("text", ""): sim.issues.append("Friend 2 doesn't see Abs's face on the mic card")
         sim.shot("04-friend2-sealed")
@@ -92,7 +101,8 @@ def main():
         sim.step("Thu", "-", "to Thursday", nxt(2))
         sim.step("Thu", "Friend 2", "open", seat("Friend 2") + 'document.querySelector("#app .mic").scrollIntoView(); await sleep(400);')
         record(sim, "Thu", "Friend 2", 2)
-        sim.step("Thu", "Friend 2", "save", tap("Save for Sunday")); wait_for(sim, "saved:")
+        n = mark(sim)
+        sim.step("Thu", "Friend 2", "save", tap("Save for Sunday")); wait_for(sim, "saved:", since=n)
 
         sim.step("Sun", "-", "to Sunday", nxt(3))
         seen = sim.step("Sun", "Friend 3", "postcard", seat("Friend 3") + 'document.querySelector("#app .stamps").scrollIntoView(); await sleep(400);')

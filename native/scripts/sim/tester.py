@@ -58,6 +58,7 @@ def main():
 
     # 1. Fresh install: the ranger asks, the name goes in, the open is logged.
     fresh_install(o.udid, o.app); sim = Sim(o.udid, out); launch(o.udid, ARGS)
+    earlier = []  # issues from Sim instances replaced below
     seen = sim.step(day, "You", "first open", "")
     sim.shot("01-ranger-sign-in")
     if not has(seen, "Ranger sign-in"): issues.append("fresh install with the tester log: no Ranger sign-in card")
@@ -82,6 +83,7 @@ def main():
     if not wait_for(o.udid, n, "same visit", 15): issues.append("a quick reopen wasn't treated as the same visit")
 
     # 3. Fresh install again: Skip still logs, with no name.
+    earlier += sim.issues  # keep what the replaced Sim recorded
     fresh_install(o.udid, o.app); sim = Sim(o.udid, out); launch(o.udid, ARGS)
     n = len(log_lines(o.udid))
     seen = sim.step(day, "You", "skip", tap("Skip"))
@@ -92,6 +94,7 @@ def main():
     elif "named=false status=201" not in hit: issues.append("Skip send didn't reach the log: " + hit.strip())
 
     # 4. Trail Playground without -SPTesterLog (as month.py runs it): no card, nothing sent.
+    earlier += sim.issues
     fresh_install(o.udid, o.app); sim = Sim(o.udid, out); n = len(log_lines(o.udid)); launch(o.udid, [])
     seen = sim.step(day, "You", "playground as usual", "")
     if has(seen, "Ranger sign-in"): issues.append("Trail Playground asks the ranger question without -SPTesterLog")
@@ -99,7 +102,7 @@ def main():
     if log_lines(o.udid)[n:]: issues.append("Trail Playground logged an open without -SPTesterLog")
 
     with open(os.path.join(out, "tester-log.txt"), "w") as f: f.write("\n".join(log_lines(o.udid)) + "\n")
-    issues = sim.issues + issues
+    issues = earlier + sim.issues + issues
     with open(os.path.join(out, "issues.txt"), "w") as f: f.write("\n".join(issues) + ("\n" if issues else ""))
     print(f"\n{len(issues)} issue(s)" + ("".join("\n- " + i for i in issues) if issues else ""))
     sys.exit(1 if issues else 0)

@@ -148,7 +148,7 @@ jobs:
     name: What to Test, Friends group, beta review
     needs: upload
     # always(): a skipped simulator run (run "none") would otherwise skip this job too, even after a good upload.
-    if: always() && github.event_name == 'workflow_dispatch' && ((needs.upload.result == 'success' && !inputs.sign_check) || inputs.steps_only || inputs.status_only)
+    if: always() && github.event_name == 'workflow_dispatch' && (((needs.upload.result == 'success' || inputs.steps_only) && !inputs.sign_check) || inputs.status_only)
     runs-on: ubuntu-latest   # waits for Apple's processing on cheap Linux minutes
     timeout-minutes: 60
     permissions:

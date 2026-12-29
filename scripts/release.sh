@@ -249,8 +249,9 @@ PY
 commit_and_push() {  # MESSAGE
   if ! git diff --cached --quiet; then
     git commit -q -m "$1"
-    git push -q origin "$BRANCH" || die "Couldn't push to $BRANCH."
   fi
+  # Push even with nothing new staged: a rerun after a failed push still has to send the release commit.
+  git push -q origin "$BRANCH" || die "Couldn't push to $BRANCH."
 }
 
 STATE=.git/release-state
@@ -306,7 +307,9 @@ fi
 TAG="v$VERSION-build$BUILD"
 
 # 4. Upload
-if tf has-build "$VERSION" "$BUILD"; then
+HAS_BUILD=0; tf has-build "$VERSION" "$BUILD" || HAS_BUILD=$?
+[ "$HAS_BUILD" = 0 ] || [ "$HAS_BUILD" = 3 ] || die "Couldn't check App Store Connect for build $BUILD. Re-run to try again."
+if [ "$HAS_BUILD" = 0 ]; then
   echo "Build $BUILD is already in App Store Connect; skipping the upload."
 elif [ "$JUST_UPLOADED" = 1 ]; then
   echo "Build $BUILD is on its way to App Store Connect."

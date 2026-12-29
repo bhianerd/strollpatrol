@@ -47,6 +47,7 @@ def main():
     finally:
         open(os.path.join(out, "issues.txt"), "w").write("\n".join(sim.issues) + "\n")
         print(f"{len(sim.issues)} issue(s):", *sim.issues, sep="\n  ")
+    return 1 if sim.issues else 0
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

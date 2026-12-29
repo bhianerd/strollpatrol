@@ -28,8 +28,15 @@
     try {
       const bytes = await pipe(unb64url(token.slice(1)), new DecompressionStream("deflate-raw"));
       const st = JSON.parse(new TextDecoder().decode(bytes));
-      return st && st.v === 1 && st.c && st.p ? st : null;
+      return valid(st) ? st : null;
     } catch (e) { return null; }
+  }
+
+  // A token can decode to JSON that isn't a crew (a bad or foreign link): reject it here, before anything reads or saves it.
+  const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
+  function valid(st) {
+    return isObj(st) && st.v === 1 && typeof st.c === "string" && st.c !== "" && isObj(st.p) &&
+      Object.values(st.p).every(isObj);
   }
 
   // What actually goes in a bubble: this week and last week; if that's over budget, this week only.

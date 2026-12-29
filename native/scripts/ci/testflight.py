@@ -123,6 +123,9 @@ def main():
         st, r = asc.call("POST", "/betaAppReviewSubmissions",
                          {"data": {"type": "betaAppReviewSubmissions", "relationships": {"build": {"data": {"type": "builds", "id": build_id}}}}})
         if st == 409 and "already" in json.dumps(r).lower():
+            _, s = asc.call("GET", f"/builds/{build_id}/betaAppReviewSubmission")
+            if ((s or {}).get("data") or {}).get("attributes", {}).get("betaReviewState") == "REJECTED":
+                sys.exit("Apple rejected the beta review for this build; see App Store Connect")
             print("beta review was already submitted"); break
         if st in (200, 201):
             print("submitted for beta review:", r["data"]["attributes"].get("betaReviewState")); break
@@ -132,6 +135,8 @@ def main():
         sub = ((s or {}).get("data") or {}).get("attributes", {}).get("betaReviewState")
         print(f"beta review not accepted yet: {st}; internal {a.get('internalBuildState')}, "
               f"external {a.get('externalBuildState')}, submission {sub}", flush=True)
+        if sub == "REJECTED" or a.get("externalBuildState") == "BETA_REJECTED":
+            sys.exit("Apple rejected the beta review for this build; see App Store Connect")
         if sub or a.get("externalBuildState") in ("WAITING_FOR_BETA_REVIEW", "IN_BETA_REVIEW",
                                                      "BETA_APPROVED", "IN_BETA_TESTING", "READY_FOR_BETA_TESTING"):
             print("beta review was already submitted"); break
@@ -152,12 +157,12 @@ def status(asc, version, build):
     print(f"build {version} ({build}): {r['data'][0]['attributes']['processingState']}")
     st, r = asc.call("GET", f"/builds/{build_id}/betaBuildLocalizations")
     loc = next((x for x in r.get("data", []) if x["attributes"]["locale"] == "en-US"), None)
-    print("What to Test:", "set" if loc and loc["attributes"].get("whatsNew") else "missing")
+    print("What to Test:", ("set" if loc and loc["attributes"].get("whatsNew") else "missing") if st == 200 else f"unknown ({st})")
     st, r = asc.call("GET", f"/betaGroups/{FRIENDS}/relationships/builds?limit=200")
     print("in Friends:", any(b["id"] == build_id for b in r.get("data", [])) if st == 200 else f"unknown ({st})")
     st, r = asc.call("GET", f"/builds/{build_id}/betaAppReviewSubmission")
     state = (r.get("data") or {}).get("attributes", {}).get("betaReviewState") if st == 200 else None
-    print("beta review:", state or f"not submitted ({st})")
+    print("beta review:", state or (f"not submitted ({st})" if st in (200, 404) else f"unknown ({st})"))
 
 
 if __name__ == "__main__":
