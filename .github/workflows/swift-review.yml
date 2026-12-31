@@ -1,0 +1,32 @@
+name: Swift review
+on:
+  pull_request:
+    paths: ['**/*.swift', '**/*.xcodeproj/**', '.github/workflows/swift-review.yml']
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Annotate Swift issues with SwiftLint 0.59.1
+        run: |
+          cat > "$RUNNER_TEMP/review.yml" <<'RULES'
+          excluded: [Pods, Carthage, .build, build, node_modules]
+          only_rules:
+            - duplicate_imports
+            - empty_count
+            - force_cast
+            - force_try
+            - unused_optional_binding
+            - unused_closure_parameter
+            - unneeded_break_in_switch
+            - identical_operands
+            - return_arrow_whitespace
+          RULES
+          docker run --rm --network none -v "$PWD:/work:ro" -v "$RUNNER_TEMP/review.yml:/review.yml:ro" -w /work \
+            ghcr.io/realm/swiftlint@sha256:4002261af030eebefc377b8b5e429a3b553023d6b91cd6ea0d874d4cdaa1eaf8 \
+            swiftlint lint --no-cache --config /review.yml --reporter github-actions-logging
